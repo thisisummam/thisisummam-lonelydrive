@@ -36,8 +36,6 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 
 - **Menampilkan bar volume secara otomatis** — Bar pengaturan volume kini akan langsung muncul ketika kursor diarahkan ke tombol volume tanpa perlu mengekliknya terlebih dahulu.
 
-- **Meningkatkan akurasi deteksi lagu YouTube Music** — Memperbaiki proses pencocokan lagu dari tautan Spotify agar hanya memilih lagu dengan judul dan nama artis resmi, serta menghindari hasil berupa official audio, official video, MV, lyrics, video, album, atau unggahan dari channel selain artis resminya.
-
 - **Memperbesar preview kendaraan di pengaturan** — Memperbesar tampilan preview kendaraan sebesar 50% dan memperkecil area pemilihan warna sebesar 50% agar preview kendaraan lebih menonjol.
 
 - **Menyederhanakan pilihan atmosfer** — Menghapus pilihan atmosfer lainnya dan menyisakan dua pilihan, yaitu Tengah Malam dengan langit hitam pekat dan Fajar Neon dengan langit yang menampilkan siluet biru neon gelap.

@@ -1,8 +1,8 @@
 /**
  * Vercel Serverless Function: /api/spotify
  * Membaca judul lagu dan nama artis asli dari halaman Spotify Embed (__NEXT_DATA__)
- * tanpa API key/login, lalu mencarikan kandidat lagu resmi di YouTube Music
- * (tipe "song" asli — bukan video, MV, lyrics, album, atau upload channel tak resmi).
+ * tanpa API key/login, lalu mencarikan kandidat YouTube Music / YouTube yang
+ * paling cocok (strict Title + Artist match) supaya lagu bisa diputar penuh.
  *
  * Penggunaan: GET /api/spotify?kind=track|playlist|album&id=<SPOTIFY_ID>
  */
@@ -12,50 +12,26 @@ const USER_AGENT =
 const MAX_TRACKS = 25;
 const SEARCH_CONCURRENCY = 4;
 
-// Filter resmi YouTube Music untuk menampilkan hasil bertipe "Songs" saja (bukan video/album/playlist)
-const YTM_SONGS_FILTER_PARAMS = 'EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D';
-
-// Kata kunci yang WAJIB dihindari pada judul/channel kecuali memang ada di judul asli Spotify
-const FORBIDDEN_TITLE_PATTERNS = [
-  /\bofficial\s+audio\b/i,
-  /\bofficial\s+video\b/i,
-  /\bofficial\s+music\s+video\b/i,
-  /\bofficial\s+lyric(?:s)?(?:\s+video)?\b/i,
-  /\bmusic\s+video\b/i,
-  /\blyric(?:s)?\s+video\b/i,
-  /\blyrics?\b/i,
-  /\bm\.?\s*\/?\s*v\.?\b/i,
-  /\bvisualizer\b/i,
-  /\bfull\s+album\b/i,
-  /\balbum\b/i,
-  /\bcover\b/i,
-  /\bkaraoke\b/i,
-  /\binstrumental\b/i,
-  /\bslowed\b/i,
-  /\breverb\b/i,
-  /\bsped\s+up\b/i,
-  /\bnightcore\b/i,
-  /\b8d\b/i,
-  /\bremix\b/i,
-  /\blive\b/i,
-  /\breaction\b/i,
-  /\btutorial\b/i,
-  /\blesson\b/i,
-  /\bpiano\b/i,
-  /\bguitar\b/i,
-  /\bacoustic\b/i,
-  /\bbass\s+boosted\b/i,
-  /\bmashup\b/i,
-  /\bparody\b/i,
-];
-
-const BAD_CHANNEL_PATTERNS = [
-  /\blyrics?\b/i,
-  /\bkaraoke\b/i,
-  /\bcovers?\b/i,
-  /\breaction\b/i,
-  /\btutorial\b/i,
-  /\bvevo\b/i,
+const BAD_TAGS = [
+  'cover',
+  'karaoke',
+  'instrumental',
+  'slowed',
+  'reverb',
+  'sped up',
+  'nightcore',
+  '8d',
+  'remix',
+  'live',
+  'reaction',
+  'tutorial',
+  'lesson',
+  'piano',
+  'guitar',
+  'acoustic',
+  'bass boosted',
+  'mashup',
+  'parody',
 ];
 
 function cleanText(s) {
@@ -71,7 +47,9 @@ function normalize(s) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\s*-\s*topic$/i, '')
-    .replace(/\b(feat\.?|ft\.?)\b/gi, ' ')
+    .replace(/\(.*?(official|audio|video|lyrics|lyric|mv|visualizer|hd|4k|hq).*?\)/gi, ' ')
+    .replace(/\[.*?(official|audio|video|lyrics|lyric|mv|visualizer|hd|4k|hq).*?\]/gi, ' ')
+    .replace(/\b(feat\.?|ft\.?|official|music video|audio|lyrics|lyric video|mv|visualizer|vevo)\b/gi, ' ')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -82,29 +60,6 @@ function splitArtists(artistStr) {
     .split(/\s*(?:,|&|\bfeat\.?\b|\bft\.?\b|\bx\b)\s*/i)
     .map((a) => normalize(a))
     .filter((a) => a.length >= 2);
-}
-
-function hasForbiddenTag(rawText, spTitleRaw) {
-  const spLower = cleanText(spTitleRaw).toLowerCase();
-  const text = cleanText(rawText);
-  if (!text) return false;
-  for (const re of FORBIDDEN_TITLE_PATTERNS) {
-    if (re.test(text) && !re.test(spLower)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function hasBadChannel(channelRaw, spArtists) {
-  const ch = cleanText(channelRaw);
-  const chNorm = normalize(ch);
-  // Jika channel memang persis nama artis Spotify, jangan ditolak
-  if (spArtists.some((a) => chNorm === a)) return false;
-  for (const re of BAD_CHANNEL_PATTERNS) {
-    if (re.test(ch)) return true;
-  }
-  return false;
 }
 
 function extractNextData(html) {
@@ -136,127 +91,24 @@ function extractYtInitialData(html) {
   return null;
 }
 
-function getRunsText(node) {
-  if (!node) return '';
-  if (Array.isArray(node.runs)) return node.runs.map((r) => r.text || '').join('');
-  if (typeof node.simpleText === 'string') return node.simpleText;
-  return '';
-}
-
-function collectYtmSongCandidates(node, out) {
-  if (!node || typeof node !== 'object' || out.length >= 20) return;
-  if (node.musicResponsiveListItemRenderer) {
-    const item = node.musicResponsiveListItemRenderer;
-    const videoId =
-      (item.playlistItemData && item.playlistItemData.videoId) ||
-      (item.overlay &&
-        item.overlay.musicItemThumbnailOverlayRenderer &&
-        item.overlay.musicItemThumbnailOverlayRenderer.content &&
-        item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer &&
-        item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint &&
-        item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint &&
-        item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint.videoId) ||
-      '';
-
-    if (videoId && Array.isArray(item.flexColumns) && item.flexColumns.length >= 2) {
-      const col0 = item.flexColumns[0].musicResponsiveListItemFlexColumnRenderer;
-      const col1 = item.flexColumns[1].musicResponsiveListItemFlexColumnRenderer;
-      const title = cleanText(getRunsText(col0 && col0.text));
-      const metaText = cleanText(getRunsText(col1 && col1.text));
-      const parts = metaText.split(/\s*•\s*/).map(cleanText).filter(Boolean);
-
-      // Pastikan bukan album/video/playlist jika kolom tipe ada
-      const firstPartLower = (parts[0] || '').toLowerCase();
-      if (
-        firstPartLower === 'video' ||
-        firstPartLower === 'album' ||
-        firstPartLower === 'playlist' ||
-        firstPartLower === 'ep' ||
-        firstPartLower === 'single' ||
-        firstPartLower === 'artist'
-      ) {
-        return;
-      }
-
-      // Ambil nama artis resmi dari flexColumn ke-2
-      let artist = '';
-      if (col1 && col1.text && Array.isArray(col1.text.runs)) {
-        const artistRuns = [];
-        for (const r of col1.text.runs) {
-          const txt = cleanText(r.text);
-          if (!txt || txt === '•' || txt === '&' || txt === ',') continue;
-          if (/^(song|lagu|video|album|single|ep)$/i.test(txt)) continue;
-          if (/^\d+:\d+$/.test(txt)) break;
-          if (/plays?|views?|putar/i.test(txt)) break;
-          artistRuns.push(txt);
-          if (r.navigationEndpoint && r.navigationEndpoint.browseEndpoint) {
-            const pageType =
-              r.navigationEndpoint.browseEndpoint.browseEndpointContextSupportedConfigs &&
-              r.navigationEndpoint.browseEndpoint.browseEndpointContextSupportedConfigs.browseEndpointContextMusicConfig &&
-              r.navigationEndpoint.browseEndpoint.browseEndpointContextSupportedConfigs.browseEndpointContextMusicConfig.pageType;
-            if (pageType === 'MUSIC_PAGE_TYPE_ALBUM') {
-              artistRuns.pop();
-              break;
-            }
-          }
-        }
-        artist = artistRuns.join(', ');
-      }
-      if (!artist && parts.length > 0) {
-        artist = firstPartLower === 'song' || firstPartLower === 'lagu' ? (parts[1] || '') : parts[0];
-      }
-
-      // Ambil tipe item secara eksplisit jika ada (harus SONG jika tersedia)
-      const isSongType =
-        firstPartLower === 'song' ||
-        firstPartLower === 'lagu' ||
-        (item.overlay &&
-          item.overlay.musicItemThumbnailOverlayRenderer &&
-          item.overlay.musicItemThumbnailOverlayRenderer.content &&
-          item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer &&
-          item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint &&
-          item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint &&
-          item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint.watchEndpointMusicSupportedConfigs &&
-          item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint.watchEndpointMusicSupportedConfigs.watchEndpointMusicConfig &&
-          item.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint.watchEndpointMusicSupportedConfigs.watchEndpointMusicConfig.musicVideoType ===
-            'MUSIC_VIDEO_TYPE_ATV');
-
-      if (title && artist) {
-        out.push({
-          source: 'ytm_song',
-          isOfficialSong: !!isSongType,
-          videoId,
-          title,
-          channel: cleanText(artist),
-          desc: metaText,
-        });
-      }
-    }
-    return;
-  }
-
-  if (Array.isArray(node)) {
-    for (let i = 0; i < node.length && out.length < 20; i++) {
-      collectYtmSongCandidates(node[i], out);
-    }
-  } else {
-    const keys = Object.keys(node);
-    for (let i = 0; i < keys.length && out.length < 20; i++) {
-      collectYtmSongCandidates(node[keys[i]], out);
-    }
-  }
-}
-
 function collectVideoRenderers(node, out) {
   if (!node || typeof node !== 'object' || out.length >= 16) return;
   if (node.videoRenderer && node.videoRenderer.videoId) {
     const vr = node.videoRenderer;
-    const title = getRunsText(vr.title);
-    const channel = getRunsText(vr.ownerText) || getRunsText(vr.longBylineText);
-    const desc = getRunsText(vr.descriptionSnippet);
+    const title =
+      (vr.title && Array.isArray(vr.title.runs) && vr.title.runs.map((r) => r.text).join('')) ||
+      (vr.title && vr.title.simpleText) ||
+      '';
+    const channel =
+      (vr.ownerText && Array.isArray(vr.ownerText.runs) && vr.ownerText.runs.map((r) => r.text).join('')) ||
+      (vr.longBylineText && Array.isArray(vr.longBylineText.runs) && vr.longBylineText.runs.map((r) => r.text).join('')) ||
+      '';
+    const desc =
+      (vr.descriptionSnippet &&
+        Array.isArray(vr.descriptionSnippet.runs) &&
+        vr.descriptionSnippet.runs.map((r) => r.text).join('')) ||
+      '';
     out.push({
-      source: 'yt_fallback',
-      isOfficialSong: false,
       videoId: vr.videoId,
       title: cleanText(title),
       channel: cleanText(channel),
@@ -277,78 +129,89 @@ function collectVideoRenderers(node, out) {
 }
 
 function scoreCandidate(track, cand) {
-  const spTitleRaw = track.title;
   const spTitle = normalize(track.title);
   const spArtists = splitArtists(track.artist);
-  const candTitleRaw = cleanText(cand.title);
+  const candTitleRaw = cand.title.toLowerCase();
   const candTitle = normalize(cand.title);
-  const candChannelRaw = cleanText(cand.channel);
-  const candChannelLower = candChannelRaw.toLowerCase();
+  const candChannelRaw = cand.channel.toLowerCase();
   const candChannel = normalize(cand.channel);
-  const candDescLower = cleanText(cand.desc).toLowerCase();
+  const candDesc = normalize(cand.desc);
 
   if (!spTitle || !candTitle) return -1;
 
-  // 1. Tolak mutlak jika judul mengandung Official Audio, Official Video, MV, Lyrics, Album, Cover, dll.
-  if (hasForbiddenTag(candTitleRaw, spTitleRaw)) {
-    return -1000;
-  }
-
-  // 2. Tolak channel tidak resmi (channel lyrics/karaoke/cover/reaction/vevo)
-  if (hasBadChannel(candChannelRaw, spArtists)) {
-    return -1000;
-  }
-
-  // 3. Jika berasal dari fallback YouTube biasa, WAJIB rilisan resmi Auto-generated / "- Topic"
-  const isTopicOrAuto =
-    candChannelLower.endsWith('- topic') ||
-    candDescLower.includes('auto-generated by youtube');
-  if (cand.source === 'yt_fallback' && !isTopicOrAuto) {
-    return -500;
-  }
-
-  // 4. Wajib kecocokan judul yang sangat ketat (judul asli lagu)
-  let score = 0;
-  if (candTitle === spTitle) {
-    score += 180;
-  } else if (candTitle.includes(spTitle) && candTitle.length <= spTitle.length + 14) {
-    score += 120;
-  } else {
-    return -1;
-  }
-
-  // 5. Wajib kecocokan nama artis resmi pada field channel/artis (bukan sekadar deskripsi/judul)
-  const candArtistList = splitArtists(candChannelRaw);
-  let exactArtistHits = 0;
-  let partialArtistHits = 0;
-
-  if (spArtists.length === 0) {
-    partialArtistHits = 1;
-  } else {
-    for (const a of spArtists) {
-      if (candChannel === a || candArtistList.includes(a)) {
-        exactArtistHits++;
-        score += 140;
-      } else if (candChannel.includes(a) || candArtistList.some((ca) => ca.includes(a))) {
-        partialArtistHits++;
-        score += 80;
-      }
+  // Tolak versi tidak sesuai (cover, remix, live, karaoke, dll.) kecuali memang ada di judul Spotify
+  for (const tag of BAD_TAGS) {
+    if (!spTitle.includes(tag) && (candTitleRaw.includes(tag) || candChannelRaw.includes(tag))) {
+      return -100;
     }
   }
 
-  if (exactArtistHits === 0 && partialArtistHits === 0) {
-    return -1;
+  let score = 0;
+
+  // --- Skor Kecocokan Judul ---
+  const titleWords = spTitle.split(' ').filter((w) => w.length >= 2);
+  let titleMatched = false;
+
+  if (candTitle === spTitle) {
+    score += 120;
+    titleMatched = true;
+  } else if (candTitle.includes(spTitle)) {
+    score += 95;
+    titleMatched = true;
+  } else if (titleWords.length > 0) {
+    const hitCount = titleWords.filter((w) => candTitle.includes(w)).length;
+    const ratio = hitCount / titleWords.length;
+    if (ratio >= 0.8) {
+      score += Math.round(70 * ratio);
+      titleMatched = true;
+    }
   }
 
-  // Bonus jika semua artis kolaborasi cocok
-  if (spArtists.length > 1 && exactArtistHits + partialArtistHits === spArtists.length) {
-    score += 35;
+  if (!titleMatched) return -1;
+
+  // --- Skor Kecocokan Artis ---
+  let artistMatched = spArtists.length === 0;
+  let matchedArtists = 0;
+
+  for (const a of spArtists) {
+    if (candChannel === a) {
+      score += 100;
+      matchedArtists++;
+      artistMatched = true;
+    } else if (candChannel.includes(a)) {
+      score += 80;
+      matchedArtists++;
+      artistMatched = true;
+    } else if (candTitle.includes(a)) {
+      score += 65;
+      matchedArtists++;
+      artistMatched = true;
+    } else if (candDesc.includes(a)) {
+      score += 35;
+      matchedArtists++;
+      artistMatched = true;
+    }
   }
 
-  // Bonus besar untuk tipe Song resmi YouTube Music (MUSIC_VIDEO_TYPE_ATV / Song)
-  if (cand.source === 'ytm_song') score += 90;
-  if (cand.isOfficialSong) score += 80;
-  if (isTopicOrAuto) score += 60;
+  // Bonus jika lebih dari 1 artis kolaborasi juga cocok
+  if (spArtists.length > 1 && matchedArtists === spArtists.length) {
+    score += 25;
+  }
+
+  // Wajib ada kecocokan artis agar tidak salah lagu
+  if (!artistMatched) return -1;
+
+  // Prioritas tinggi untuk rilisan resmi YouTube Music ("- Topic" / "Auto-generated by YouTube")
+  if (candChannelRaw.endsWith('- topic')) score += 60;
+  if (cand.desc.toLowerCase().includes('auto-generated by youtube')) score += 50;
+  if (candChannelRaw.includes('vevo')) score += 35;
+  if (candTitleRaw.includes('official audio')) score += 30;
+  if (candTitleRaw.includes('official video') || candTitleRaw.includes('official music video')) score += 15;
+
+  // Penalti tipis jika judul kandidat terlalu panjang dibanding judul asli
+  if (candTitle.length > spTitle.length + 32) {
+    score -= 10;
+  }
 
   return score;
 }
@@ -389,41 +252,8 @@ function extractTracksFromEntity(entity, kind) {
   return { name, cover, tracks };
 }
 
-async function searchYouTubeMusicSongs(query) {
-  const endpoint = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
-  const payload = {
-    context: {
-      client: {
-        clientName: 'WEB_REMIX',
-        clientVersion: '1.20241201.01.00',
-        hl: 'en',
-        gl: 'US',
-      },
-    },
-    query,
-    params: YTM_SONGS_FILTER_PARAMS,
-  };
-
-  const resp = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'User-Agent': USER_AGENT,
-      'Content-Type': 'application/json',
-      'Accept-Language': 'en-US,en;q=0.9',
-      Origin: 'https://music.youtube.com',
-      Referer: 'https://music.youtube.com/',
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!resp.ok) return [];
-  const data = await resp.json();
-  const candidates = [];
-  collectYtmSongCandidates(data, candidates);
-  return candidates;
-}
-
-async function searchYouTubeTopicFallback(query) {
+async function findExactYouTubeMusicMatch(track) {
+  const query = `${track.title} ${track.artist}`.trim();
   const url =
     'https://www.youtube.com/results?search_query=' +
     encodeURIComponent(query) +
@@ -435,17 +265,16 @@ async function searchYouTubeTopicFallback(query) {
       'Accept-Language': 'en-US,en;q=0.9',
     },
   });
-  if (!resp.ok) return [];
+  if (!resp.ok) return null;
+
   const html = await resp.text();
   const data = extractYtInitialData(html);
   const candidates = [];
   if (data) collectVideoRenderers(data, candidates);
-  return candidates;
-}
 
-function pickBestCandidate(track, candidates) {
   let best = null;
-  let bestScore = 250; // Ambang ketat: wajib judul & artis resmi cocok, tanpa tag terlarang
+  let bestScore = 100; // Threshold ketat: wajib cocok judul + artis
+
   for (const cand of candidates) {
     const s = scoreCandidate(track, cand);
     if (s > bestScore) {
@@ -453,29 +282,8 @@ function pickBestCandidate(track, candidates) {
       best = cand;
     }
   }
-  return best ? { cand: best, score: bestScore } : null;
-}
 
-async function findExactYouTubeMusicMatch(track) {
-  const query = `${track.title} ${track.artist}`.trim();
-
-  // Utama: cari langsung di YouTube Music dengan filter tipe SONG
-  let picked = null;
-  try {
-    const ytmCandidates = await searchYouTubeMusicSongs(query);
-    picked = pickBestCandidate(track, ytmCandidates);
-  } catch (e) {}
-
-  // Cadangan ketat: hanya terima channel resmi "- Topic" / "Auto-generated by YouTube" tanpa tag video/mv/lyrics
-  if (!picked) {
-    try {
-      const ytCandidates = await searchYouTubeTopicFallback(`${track.title} ${track.artist} Topic`);
-      picked = pickBestCandidate(track, ytCandidates);
-    } catch (e) {}
-  }
-
-  if (!picked) return null;
-  const best = picked.cand;
+  if (!best) return null;
 
   return {
     videoId: best.videoId,
@@ -483,8 +291,7 @@ async function findExactYouTubeMusicMatch(track) {
     title: track.title,
     artist: track.artist || 'YouTube Music',
     cover: track.cover || `https://i.ytimg.com/vi/${best.videoId}/mqdefault.jpg`,
-    matchScore: picked.score,
-    matchType: best.source === 'ytm_song' ? 'song' : 'topic',
+    matchScore: bestScore,
   };
 }
 
@@ -573,7 +380,7 @@ export default async function handler(req, res) {
     if (!tracks.length) {
       return res.status(404).json({
         ok: false,
-        error: 'Tidak ditemukan lagu bertipe Song resmi yang cocok (judul & artis) di YouTube Music.',
+        error: 'Tidak ditemukan lagu yang cocok 100% (judul & artis) di YouTube Music.',
       });
     }
 
