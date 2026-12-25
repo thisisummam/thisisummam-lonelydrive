@@ -938,45 +938,6 @@ body.splash-active .touch-controls {
   color: var(--muted);
 }
 
-/* --- Seed Input Group --- */
-.seed-group {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.seed-group input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 1.5px solid var(--input-border);
-  background: var(--input-bg);
-  color: var(--fg);
-  font-family: var(--font);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    background 160ms ease;
-}
-
-.seed-group input::placeholder {
-  color: var(--input-placeholder);
-  font-weight: 500;
-}
-
-.seed-group input:focus {
-  outline: none;
-  border-color: var(--active-ring);
-  box-shadow: 0 0 0 3px rgba(47, 116, 255, 0.25);
-}
-
 .stats-bar {
   display: flex;
   align-items: center;
@@ -1558,7 +1519,7 @@ body.splash-active .touch-controls {
 .car-preview-box {
   position: relative;
   width: 100%;
-  height: 196px;
+  height: 294px;
   border-radius: 18px;
   border: 1.5px solid var(--panel-border);
   background:
@@ -1670,7 +1631,7 @@ body.splash-active .touch-controls {
     transform: translate(-50%, -62%) scale(1.24);
   }
   .car-preview-box {
-    height: 170px;
+    height: 255px;
   }
 }
 
@@ -2446,6 +2407,15 @@ body.zen-hidden .music-dock {
   animation: volSlideLeft 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.music-vol-popover::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 0;
+  width: 12px;
+  height: 100%;
+}
+
 @keyframes volSlideLeft {
   from {
     opacity: 0;
@@ -2670,22 +2640,24 @@ body.zen-hidden .music-dock {
 
 /* --- Color Spectrum Grid (11x14) --- */
 .color-spectrum-wrap {
-  width: 100%;
+  width: 50%;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  gap: 6px;
 }
 
 .color-spectrum-grid {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(14, minmax(0, 1fr));
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
+  gap: 1.5px;
+  padding: 2px;
+  border-radius: 7px;
   background: rgba(255, 255, 255, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
 .spectrum-cell {
@@ -2717,24 +2689,24 @@ body.zen-hidden .music-dock {
 .spectrum-meta {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  align-self: flex-start;
-  padding: 5px 10px;
+  gap: 6px;
+  align-self: center;
+  padding: 3px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .spectrum-preview-dot {
-  width: 14px;
-  height: 14px;
+  width: 10px;
+  height: 10px;
   border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.65);
 }
 
 .spectrum-preview-hex {
   font-family: var(--font);
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--fg);

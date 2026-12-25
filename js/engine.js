@@ -371,6 +371,11 @@
     this.lastTime = performance.now();
     const self = this;
     function loop(now) {
+      if (typeof document !== 'undefined' && document.hidden) {
+        self.lastTime = now;
+        self.rafId = requestAnimationFrame(loop);
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - self.lastTime) / 1000));
       self.lastTime = now;
       if (!self.paused) {
@@ -571,7 +576,7 @@
       this.audio.update(
         this.speed / this.maxSpeedBase,
         this.isOffRoad,
-        this.settings.weather.id === 'storm' ? 'rain' : this.settings.weather.id,
+        this.settings.weather.id,
         veh.audioPitch,
         veh.id
       );

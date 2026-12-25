@@ -240,7 +240,7 @@
           if (idx % 9 === 5 && clear(9) && r() < 0.5 && localKind !== 'industrial') add('bollard', side * (hw + 1.35), 0.18);
           if (idx % 16 === (side > 0 ? 6 : 14) && clear(8)) add('utilityPole', side * (hw + 4.85), 0.18, 1, 1, 1, face);
           // Kendaraan parkir
-          if (localKind !== 'industrial' && idx % 3 === 0 && clear(10) && r() < (localKind === 'suburb' ? 0.2 : 0.34)) {
+          if (localKind !== 'industrial' && localKind !== 'suburb' && idx % 3 === 0 && clear(10) && r() < 0.34) {
             add('car' + Math.floor(r() * 4), side * (hw + 6.6), 0.04, 1, 1, 1, side > 0 ? Math.PI : 0, pick(r, PAINT).concat(1));
           }
         }

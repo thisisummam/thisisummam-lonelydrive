@@ -32,6 +32,26 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
 - **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
 
+## 4.18.0
+
+- **Menampilkan bar volume secara otomatis** — Bar pengaturan volume kini akan langsung muncul ketika kursor diarahkan ke tombol volume tanpa perlu mengekliknya terlebih dahulu.
+
+- **Meningkatkan akurasi deteksi lagu YouTube Music** — Memperbaiki proses pencocokan lagu dari tautan Spotify agar hanya memilih lagu dengan judul dan nama artis resmi, serta menghindari hasil berupa official audio, official video, MV, lyrics, video, album, atau unggahan dari channel selain artis resminya.
+
+- **Memperbesar preview kendaraan di pengaturan** — Memperbesar tampilan preview kendaraan sebesar 50% dan memperkecil area pemilihan warna sebesar 50% agar preview kendaraan lebih menonjol.
+
+- **Menyederhanakan pilihan atmosfer** — Menghapus pilihan atmosfer lainnya dan menyisakan dua pilihan, yaitu Tengah Malam dengan langit hitam pekat dan Fajar Neon dengan langit yang menampilkan siluet biru neon gelap.
+
+- **Mengubah pilihan kondisi cuaca** — Menghapus kondisi cuaca hujan dan menggantinya dengan kabut putih, sehingga pilihan cuaca kini terdiri dari Jernih, Kabut Hitam, dan Kabut Putih.
+
+- **Menghentikan suara angin saat permainan dijeda** — Ketika tombol pause ditekan, suara angin kini ikut berhenti bersama suara mesin kendaraan.
+
+- **Menghapus fitur seed rute** — Menghilangkan fitur pengaturan seed rute karena dinilai tidak lagi diperlukan.
+
+- **Memperbarui visual distrik pinggiran** — Mempertahankan tampilan lingkungan distrik pinggiran seperti versi sebelumnya, tetapi menghapus mobil-mobil yang terparkir di sepanjang pinggir jalan.
+
+- **Memperbaiki posisi kamera kap Jeep** — Memajukan sedikit posisi kamera kap pada kendaraan Jeep agar wiper kaca depan tidak terlihat di dalam tampilan kamera.
+
 ## 4.17.1
 
 - **Memperbaiki typo** — Memperbaiki typo pada kalimat "setiap 5 km" menjadi "setiap 1 km pada pengaturan pemilihan opsi 1000 Jembatan lokasi distrik.
@@ -141,8 +161,6 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 
 ## 4.4.0
 
-- **Mengubah tampilan dunia kembali menjadi warna yang bervariasi** — Perubahan pada color pallette keseluruhan world yang ditampilkan menjadi lebih colorful dan menarik dilihat dan tidak monoton.
-
 - **Penundaan Kemunculan Tombol Begin** — Mempertahankan teks "thisisummam Lonely Drive" agar tetap terlihat, sementara tombol Begin disembunyikan hingga seluruh aset dan elemen selesai dimuat. Setelah itu, tombol akan muncul dengan animasi halus dari bawah menuju tengah layar tanpa menampilkan layar pemuatan (loading screen).
 
 - **Integrasi YouTube Music** — Menambahkan tombol ikon musik yang membuka jendela pop-up kecil untuk memungkinkan pemain memasukkan tautan lagu tunggal atau playlist dari YouTube Music.
@@ -150,6 +168,10 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **Kontrol Pemutar Musik** — Menampilkan tombol Previous, Play/Pause, dan Next di samping ikon musik setelah pemutaran dimulai untuk memudahkan pemain mengontrol musik.
 
 - **Notifikasi Musik yang Sedang Diputar** — Menampilkan notifikasi kecil bergaya hover di bawah kontrol musik yang berisi judul lagu, nama artis, dan gambar sampul album. Informasi tersebut akan diperbarui secara otomatis ketika lagu berganti.
+
+## 4.0.0
+
+- **Mengubah tampilan dunia kembali menjadi warna yang bervariasi** — Perubahan pada color pallette keseluruhan world (gedung, jalan, trotoar, kendaraan, lampu jalan, pepohonan, dan objek lainnya) menjadi lebih colorful dan menarik dilihat dan tidak monoton.
 
 ## 3.0.0
 

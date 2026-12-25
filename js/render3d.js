@@ -39,13 +39,15 @@
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-  /** Ubah resolusi shadow map tanpa kompilasi ulang shader. */
+  /** Ubah resolusi shadow map tanpa memicu realloc berulang / hang GPU. */
   function setShadowScale(e, s) {
     e.shadowScale = s;
-    e.streetLights.concat(e.headLights || []).forEach((l) => {
-      l.shadow.mapSize.setScalar(l.userData.size * s);
-      if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; }
-    });
+    const lights = (e.streetLights || []).concat(e.headLights || []);
+    for (let i = 0; i < lights.length; i++) {
+      const l = lights[i];
+      if (!l.shadow) continue;
+      l.shadow.autoUpdate = s > 0 && l.castShadow && l.intensity > 0;
+    }
   }
   /** Lampu yang mati tidak perlu merender shadow map. */
   function syncShadow(l) {
@@ -55,12 +57,16 @@
   }
 
   function init(e) {
-    const r = e.gl = new T.WebGLRenderer({ canvas: e.canvas, antialias: true, powerPreference: 'high-performance' });
+    const r = e.gl = new T.WebGLRenderer({
+      canvas: e.canvas,
+      antialias: !MOBILE,
+      powerPreference: 'high-performance',
+    });
     r.outputColorSpace = T.SRGBColorSpace;
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.24;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = T.PCFSoftShadowMap;
+    r.shadowMap.type = MOBILE ? T.PCFShadowMap : T.PCFSoftShadowMap;
     const sc = e.scene = new T.Scene();
     sc.fog = new T.FogExp2(0x071836, 0.0032);
     e.cam = new T.PerspectiveCamera(58, 1, 0.5, 1400);
@@ -447,7 +453,7 @@
       spot.castShadow = idx === 0 && !MOBILE;
       if (spot.castShadow) {
         spot.userData.size = 384;
-        spot.shadow.mapSize.setScalar(384 * e.shadowScale);
+        spot.shadow.mapSize.setScalar(384);
         spot.shadow.camera.near = 0.8; // melewati bodi mobil sendiri
         spot.shadow.bias = -0.0008;
         spot.shadow.normalBias = 0.08;
@@ -473,59 +479,77 @@
   /* ---------- nuansa, cuaca, distrik ---------- */
   function applyMood(e) {
     const st = e.settings, t = st.time, w = st.weather, loc = st.location, c = st.carColor;
-    U.fogColor.value.set(t.fogColor).multiplyScalar(0.72 + w.overcast * 0.35);
+    const isMidnight = t.id === 'midnight';
+    const isDawn = t.id === 'dawn_wire';
+    const isBlackFog = w.id === 'black_fog';
+    const isWhiteFog = w.id === 'white_fog';
+
+    if (isWhiteFog) {
+      U.fogColor.value.set(isMidnight ? '#c9d2de' : '#d6e3f5');
+    } else if (isBlackFog) {
+      U.fogColor.value.set('#010103');
+    } else {
+      U.fogColor.value.set(t.fogColor).multiplyScalar(isMidnight ? 0.65 : 1.0);
+    }
+
     U.fogDensity.value = 0.0068 * w.fogMult * (loc.district === 'industrial' ? 1.22 : 1);
-    U.glow.value = t.glowMult * (1 - w.overcast * 0.25);
-    U.ambient.value = t.ambient * (1 - w.overcast * 0.4);
+    U.glow.value = t.glowMult * (isBlackFog ? 0.85 : isWhiteFog ? 0.92 : 1.0);
+    U.ambient.value = t.ambient * (isBlackFog ? 0.78 : isWhiteFog ? 1.12 : 1.0);
     U.neon.value.set(c.wire);
     e.scene.fog.color.copy(U.fogColor.value);
     e.scene.fog.density = U.fogDensity.value;
+
     const s = e.sky.material.uniforms;
     s.top.value.set(t.skyTop); s.mid.value.set(t.skyMid); s.bot.value.set(t.skyBot);
     const rgba = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(loc.horizonGlow);
-    s.glow.value.setRGB(rgba[1] / 255, rgba[2] / 255, rgba[3] / 255, T.SRGBColorSpace);
-    s.glowA.value = +rgba[4] * t.glowMult * (1 - w.overcast);
-    e.gl.setClearColor(t.skyMid);
-    e.stars.material.opacity = t.stars * Math.max(0, 1 - w.overcast * 6);
-    // Sesuaikan warna & intensitas lampu hemisfer dan bulan sesuai nuansa malam
-    if (t.id === 'dawn_wire') {
-      e.hemi.color.set(0x86bcff); e.hemi.groundColor.set(0x193159);
-      e.sun.color.set(0xdcebff); U.lampColor.value.set(0xa4d6ff);
-    } else if (t.id === 'deep_blue') {
-      e.hemi.color.set(0x6eaeff); e.hemi.groundColor.set(0x142a4d);
-      e.sun.color.set(0xc6e2ff); U.lampColor.value.set(0x96ceff);
-    } else if (t.id === 'abyss') {
-      e.hemi.color.set(0x4f84cc); e.hemi.groundColor.set(0x0b162a);
-      e.sun.color.set(0xaecbf5); U.lampColor.value.set(0x8ac2ff);
+    if (isMidnight) {
+      // Langit benar-benar hitam pekat tanpa pendaran biru di cakrawala
+      s.glow.value.setRGB(0, 0, 0);
+      s.glowA.value = 0.0;
     } else {
-      e.hemi.color.set(0x6ca4f0); e.hemi.groundColor.set(0x10223e);
-      e.sun.color.set(0xc8e1ff); U.lampColor.value.set(0xa2d4ff);
+      // Fajar neon: siluet langit memancarkan biru neon gelap yang kontras
+      s.glow.value.set('#0f6bff');
+      s.glowA.value = Math.max(0.55, +rgba[4] * t.glowMult) * (isBlackFog ? 0.45 : isWhiteFog ? 0.55 : 1.0);
     }
-    e.hemi.intensity = 0.35 * U.ambient.value;
+    e.gl.setClearColor(isWhiteFog ? U.fogColor.value : (isBlackFog ? '#000000' : t.skyMid));
+    e.stars.material.opacity = t.stars * (isBlackFog || isWhiteFog ? 0.0 : 1.0);
+
+    // Sesuaikan warna & intensitas lampu hemisfer dan bulan sesuai nuansa malam
+    if (isDawn) {
+      e.hemi.color.set(isWhiteFog ? 0xcfe2ff : 0x3b8dff);
+      e.hemi.groundColor.set(isWhiteFog ? 0x62738a : 0x0c2454);
+      e.sun.color.set(isWhiteFog ? 0xeef5ff : 0x7ab8ff);
+      U.lampColor.value.set(0x9cd2ff);
+    } else {
+      // Tengah malam: sangat gelap & kontras tinggi
+      e.hemi.color.set(isWhiteFog ? 0xbecad8 : 0x263244);
+      e.hemi.groundColor.set(isWhiteFog ? 0x4b5563 : 0x050608);
+      e.sun.color.set(isWhiteFog ? 0xdbe4ef : 0x5c6b80);
+      U.lampColor.value.set(0xaad6ff);
+    }
+    e.hemi.intensity = (isWhiteFog ? 0.55 : 0.35) * U.ambient.value;
     U.hemiTop.value.copy(e.hemi.color).multiplyScalar(0.28 * U.ambient.value);
     U.hemiBot.value.copy(e.hemi.groundColor).multiplyScalar(0.7 * U.ambient.value);
-    U.sunColor.value.copy(e.sun.color).multiplyScalar(0.68 * U.ambient.value);
+    U.sunColor.value.copy(e.sun.color).multiplyScalar((isMidnight && !isWhiteFog ? 0.14 : 0.68) * U.ambient.value);
     U.sunDir.value.set(-0.35, 0.72, 0.58).normalize();
     U.lampOn.value = t.lampsOn === false ? 0 : 1;
     if (e.streetLights) e.streetLights.forEach((pl) => { pl.color.copy(U.lampColor.value); });
 
     e.neonMats.forEach((m) => m.color.set(c.wire));
-    const wet = w.rainCount > 0 ? 0.9 : (w.id === 'mist' ? 0.25 : 0);
+    const wet = isWhiteFog ? 0.25 : isBlackFog ? 0.18 : 0;
     U.wet.value = wet;
-    e.roadMat.roughness = 0.72 - wet * 0.42;
-    e.roadMat.metalness = 0.05 + wet * 0.15;
+    e.roadMat.roughness = 0.72 - wet * 0.36;
+    e.roadMat.metalness = 0.05 + wet * 0.12;
     e.roadMat.envMapIntensity = wet * 0.12;
-    e.roadMat.bumpScale = 0.032 - wet * 0.012;
+    e.roadMat.bumpScale = 0.032 - wet * 0.01;
     if (e.roadMats && e.roadMats.walk) {
-      e.roadMats.walk.roughness = 0.78 - wet * 0.32;
+      e.roadMats.walk.roughness = 0.78 - wet * 0.28;
       e.roadMats.walk.envMapIntensity = 0.04 + wet * 0.08;
     }
-    e.gl.toneMappingExposure = t.id === 'abyss' ? 1.20 : (t.id === 'dawn_wire' ? 1.28 : 1.24);
-    e.pools.wet.mesh.material.uniforms.uOpacity.value = 0.12 + wet * 0.7;
-    e.pools.pool.mesh.material.uniforms.uOpacity.value = 0.6 + wet * 0.3;
-    e.rainMesh.visible = w.rainCount > 0;
-    e.rainMesh.material.opacity = 0.50;
-    e.rainGeo.setDrawRange(0, Math.min(2400, Math.round(w.rainCount * 7.5)) * 2);
+    e.gl.toneMappingExposure = isDawn ? 1.32 : (isWhiteFog ? 1.24 : 1.12);
+    e.pools.wet.mesh.material.uniforms.uOpacity.value = 0.12 + wet * 0.6;
+    e.pools.pool.mesh.material.uniforms.uOpacity.value = 0.6 + wet * 0.25;
+    e.rainMesh.visible = false;
   }
 
   function buildWorldStatics(e) {
@@ -888,7 +912,7 @@
     if (!this.gl) init(this);
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.width = w; this.height = h;
-    this.maxRatio = Math.min(devicePixelRatio || 1, w < 800 ? 1.15 : (w >= 1600 ? 1.0 : 1.25));
+    this.maxRatio = Math.min(devicePixelRatio || 1, w < 800 ? 1.15 : 1.0);
     this.ratio = this.maxRatio;
     this.gl.setPixelRatio(this.ratio); this.gl.setSize(w, h, false);
     this.baseFov = w < h ? 76 : 57;
@@ -903,21 +927,16 @@
     const e = this, st = e.settings, cam = e.cam, pools = e.pools;
     const now = performance.now(), dt = clamp((now - e.last) / 1000, 0.001, 0.05); e.last = now;
 
-    // Kualitas adaptif, target 60 fps. Turun: resolusi 1.0 -> bayangan 1/2 -> resolusi 0.75 -> jarak objek
-    e.slow = dt > 0.019 ? e.slow + 1 : Math.max(0, e.slow - 1);
+    // Kualitas adaptif aman: hanya menyesuaikan LOD & update bayangan tanpa realokasi buffer WebGL berulang
+    e.slow = dt > 0.022 ? e.slow + 1 : Math.max(0, e.slow - 1);
     e.fast = dt < 0.0175 ? e.fast + 1 : 0;
-    const setRatio = (v) => { e.ratio = v; e.gl.setPixelRatio(v); };
-    if (e.slow > 28) {
-      if (e.ratio > 1) setRatio(Math.max(1, e.ratio - 0.25));
-      else if (e.shadowScale === 1) setShadowScale(e, 0.5);
-      else if (e.ratio > 0.75) setRatio(0.75);
-      else if (e.lod > 0.6) e.lod -= 0.2;
+    if (e.slow > 45) {
+      if (e.lod > 0.6) e.lod = Math.max(0.6, e.lod - 0.2);
+      else if (e.shadowScale > 0) setShadowScale(e, 0);
       e.slow = 0;
     } else if (e.fast > 360) {
-      if (e.lod < 1) e.lod = Math.min(1, e.lod + 0.2);
-      else if (e.ratio < Math.min(1, e.maxRatio)) setRatio(Math.min(1, e.maxRatio));
-      else if (e.shadowScale < 1) setShadowScale(e, 1);
-      else if (e.ratio < e.maxRatio) setRatio(Math.min(e.maxRatio, e.ratio + 0.25));
+      if (e.shadowScale === 0) setShadowScale(e, 1);
+      else if (e.lod < 1) e.lod = Math.min(1, e.lod + 0.2);
       e.fast = 0;
     }
 

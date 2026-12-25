@@ -44,9 +44,6 @@
     roadPrev: document.getElementById('roadPrev'),
     roadNext: document.getElementById('roadNext'),
     roadName: document.getElementById('roadName'),
-    seedInput: document.getElementById('seedInput'),
-    btnRandomSeed: document.getElementById('btnRandomSeed'),
-    btnCopySeed: document.getElementById('btnCopySeed'),
     timeChips: document.getElementById('timeChips'),
     laneChips: document.getElementById('laneChips'),
     driveSideChips: document.getElementById('driveSideChips'),
@@ -153,7 +150,7 @@
         alpha: true,
         antialias: true,
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
       renderer.outputColorSpace = T.SRGBColorSpace;
       renderer.toneMapping = T.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
@@ -251,7 +248,7 @@
   function resizeCarPreview() {
     if (!preview.renderer || !el.carPreviewBox) return;
     const w = el.carPreviewBox.clientWidth || 320;
-    const h = el.carPreviewBox.clientHeight || 196;
+    const h = el.carPreviewBox.clientHeight || 294;
     if (w <= 0 || h <= 0) return;
     preview.renderer.setSize(w, h, false);
     preview.camera.aspect = w / h;
@@ -569,12 +566,12 @@
       carColor: getActiveCarColor(),
     });
     if (rebuild) {
-      engine.rebuildWorld(el.seedInput.value || 'LONELY01', false);
+      const nextSeed = (window.PRNG && window.PRNG.randomSeedCode) ? window.PRNG.randomSeedCode(8) : undefined;
+      engine.rebuildWorld(nextSeed, false);
     }
     el.locName.textContent = W.LOCATIONS[locIdx].name;
     el.locSub.textContent = W.LOCATIONS[locIdx].subtitle;
     el.roadName.textContent = W.ROAD_STYLES[roadIdx].name;
-    el.seedInput.value = engine.settings.seed;
     el.totalKmDisplay.textContent = engine.totalKm.toFixed(1) + ' km';
     if (el.hudTotalKm) el.hudTotalKm.textContent = engine.totalKm.toFixed(1);
     updateActiveChips();
@@ -888,28 +885,6 @@
     syncSettingsToEngine(false);
   });
 
-  el.btnRandomSeed.addEventListener('click', function () {
-    unlockAudio();
-    audio.playClick();
-    el.seedInput.value = window.PRNG.randomSeedCode(8);
-    syncSettingsToEngine(true);
-    showToast('SEED: ' + el.seedInput.value);
-  });
-
-  el.btnCopySeed.addEventListener('click', function () {
-    unlockAudio();
-    audio.playClick();
-    const code = el.seedInput.value.trim().toUpperCase();
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(code).then(
-        function () { showToast('DISALIN: ' + code); },
-        function () { showToast('SEED: ' + code); }
-      );
-    } else {
-      showToast('SEED: ' + code);
-    }
-  });
-
   el.btnGenerateWorld.addEventListener('click', function () {
     unlockAudio();
     audio.playClick();
@@ -1023,14 +998,6 @@
     }
     if (e.key === 'Escape' && window.ZenMusic && window.ZenMusic.isPopoverOpen()) {
       window.ZenMusic.closePopover();
-      return;
-    }
-    if (document.activeElement === el.seedInput) {
-      if (e.key === 'Enter') {
-        syncSettingsToEngine(true);
-        el.seedInput.blur();
-        showToast('RUTE DIPERBARUI');
-      }
       return;
     }
     const k = e.key.toLowerCase();

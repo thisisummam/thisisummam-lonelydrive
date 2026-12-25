@@ -374,6 +374,18 @@
         this.engineGain.gain.cancelScheduledValues(now);
         this.engineGain.gain.setTargetAtTime(0, now, 0.04);
       }
+      if (this.windGain) {
+        this.windGain.gain.cancelScheduledValues(now);
+        this.windGain.gain.setTargetAtTime(0, now, 0.04);
+      }
+      if (this.gravelGain) {
+        this.gravelGain.gain.cancelScheduledValues(now);
+        this.gravelGain.gain.setTargetAtTime(0, now, 0.04);
+      }
+      if (this.rainGain) {
+        this.rainGain.gain.cancelScheduledValues(now);
+        this.rainGain.gain.setTargetAtTime(0, now, 0.04);
+      }
       this.voices.forEach((v) => {
         v.car = null;
         if (v.gain) {
@@ -447,8 +459,8 @@
     const gTarget = isOffRoad && s > 0.05 ? Math.min(0.18, s * 0.22) : 0;
     this.gravelGain.gain.setTargetAtTime(gTarget, now, 0.07);
 
-    // Hujan
-    const rTarget = weather === 'rain' ? 0.14 : weather === 'fog' ? 0.025 : 0;
+    // Ambient kabut (cuaca hujan telah dihapus)
+    const rTarget = 0;
     this.rainGain.gain.setTargetAtTime(rTarget, now, 0.3);
   };
 

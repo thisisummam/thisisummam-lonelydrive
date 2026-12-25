@@ -987,19 +987,43 @@
     } catch (e) {}
   }
 
+  let volHideTimer = null;
+
+  function openVolPopover() {
+    if (volHideTimer) {
+      clearTimeout(volHideTimer);
+      volHideTimer = null;
+    }
+    if (state.volOpen) return;
+    if (state.popoverOpen) {
+      closePopover();
+    }
+    state.volOpen = true;
+    if (el.volPopover) el.volPopover.classList.remove('hidden');
+    updateControlsUI();
+  }
+
+  function scheduleCloseVolPopover() {
+    if (volHideTimer) clearTimeout(volHideTimer);
+    volHideTimer = setTimeout(function () {
+      volHideTimer = null;
+      closeVolPopover();
+    }, 140);
+  }
+
   function closeVolPopover() {
+    if (volHideTimer) {
+      clearTimeout(volHideTimer);
+      volHideTimer = null;
+    }
     state.volOpen = false;
     if (el.volPopover) el.volPopover.classList.add('hidden');
     updateControlsUI();
   }
 
   function toggleVolPopover() {
-    state.volOpen = !state.volOpen;
-    if (state.volOpen && state.popoverOpen) {
-      closePopover();
-    }
-    if (el.volPopover) el.volPopover.classList.toggle('hidden', !state.volOpen);
-    updateControlsUI();
+    if (state.volOpen) closeVolPopover();
+    else openVolPopover();
   }
 
   function openPopover() {
@@ -1211,10 +1235,28 @@
     }
   });
 
+  if (el.volWrap) {
+    el.volWrap.addEventListener('mouseenter', function () {
+      openVolPopover();
+    });
+    el.volWrap.addEventListener('mouseleave', function () {
+      scheduleCloseVolPopover();
+    });
+  }
+
   if (el.btnVol) {
     el.btnVol.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      toggleVolPopover();
+      // Pada desktop (hover), klik tombol langsung bisukan/nyalakan musik; pada perangkat sentuh buka slider
+      if (window.matchMedia && window.matchMedia('(hover: hover)').matches) {
+        state.muted = !state.muted;
+        if (!state.muted && state.volume === 0) state.volume = 50;
+        applyVolumeToPlayer();
+        savePreferences();
+        updateControlsUI();
+      } else {
+        toggleVolPopover();
+      }
     });
   }
 
