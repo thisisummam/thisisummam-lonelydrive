@@ -1,0 +1,133 @@
+# thisisummam
+
+## Lonely Drive
+
+<img src="assets/preview (1).avif" alt="Preview" width="100%" />
+<img src="assets/preview (2).avif" alt="Preview" width="100%" />
+<img src="assets/preview (3).avif" alt="Preview" width="100%" />
+<img src="assets/preview (4).avif" alt="Preview" width="100%" />
+<img src="assets/preview (5).avif" alt="Preview" width="100%" />
+<img src="assets/preview (6).avif" alt="Preview" width="100%" />
+<img src="assets/preview (7).avif" alt="Preview" width="100%" />
+<img src="assets/preview (8).avif" alt="Preview" width="100%" />
+<img src="assets/preview (9).avif" alt="Preview" width="100%" />
+<img src="assets/preview (10).avif" alt="Preview" width="100%" />
+<img src="assets/preview (11).avif" alt="Preview" width="100%" />
+<img src="assets/preview (12).avif" alt="Preview" width="100%" />
+
+Buka `index.html` langsung di browser. Offline, tanpa server.
+
+**thisisummam Lonely Drive** adalah game berkendara malam 3D berbasis web (HTML, CSS, JavaScript, dan Three.js) yang dirancang untuk dimainkan secara langsung di browser tanpa perlu server maupun koneksi internet. Cukup buka file `index.html`, lalu kamu bisa menikmati perjalanan malam tanpa ujung melintasi kota prosedural bergaya neon-gelap dengan nuansa santai dan atmosfer yang tenang.
+
+Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* sehingga kamu bisa memilih antara mengendalikan mobil secara manual atau sekadar duduk santai menikmati pemandangan jalanan. Seluruh rute, tata letak kota, gedung, dan elemen lingkungan dibangun secara prosedural serta deterministik berdasarkan kode *seed*, lengkap dengan penyimpanan total jarak tempuh lokal di perangkatmu.
+
+## Fitur pilihan
+
+- **5 Pilihan Distrik Kota:** Jelajahi *Kota Neon* (gedung pencakar langit & pertokoan padat), *Pinggiran* (jalan lengang & pohon poligon), *Tol Layang* (tikungan panjang dengan kota di bawahnya), *Sektor 04* (blok industri & kabut malam tebal), dan *Kekosongan* (hanya jalan sunyi dan pepohonan).
+- **Kustomisasi Jalan & Rute:** Atur gaya jalan (*Normal*, *Lurus*, *Tikungan*), jumlah ruas (*1 Ruas*, *2 Ruas*, *4 Ruas*), lajur kemudi (*Kiri* atau *Kanan*), kepadatan lalu lintas (*Tidak Ada*, *Sedang*, *Ramai*), serta masukkan, acak, atau salin kode *seed* untuk membuat ulang rute tertentu.
+- **Atmosfer & Cuaca Dinamis:** Pilih 4 nuansa malam (*Tengah Malam*, *Biru Dingin*, *Gelap Sunyi*, *Fajar Neon*) dan 3 kondisi cuaca (*Jernih*, *Kabut*, *Hujan*) yang memengaruhi pencahayaan, kabut, langit, dan pantulan jalan.
+- **4 Model Kendaraan & Warna:** Gunakan *Coupe*, *Interceptor*, *GT-Tourer*, atau *Pick Up* dengan karakter kecepatan dan kendali yang berbeda, lengkap dengan 3 pilihan warna (*Hitam*, *Putih*, *Biru*) serta pratinjau 3D interaktif yang bisa diputar di menu kendaraan.
+- **Mode Autodrive & Pengatur Kecepatan Jelajah:** Aktifkan atau nonaktifkan *Autodrive* (`F`) kapan saja, sesuaikan kecepatan jelajah dengan tombol `−` / `+`, dan biarkan sistem mengambil alih kemudi secara bertahap saat kamu melepas kendali.
+- **Kontrol Lengkap & Mode Sentuh:** Mendukung keyboard (`W`/`A`/`S`/`D` atau panah untuk kemudi, `Space` rem, `F` autodrive, `C` ganti kamera, `L` lampu depan, `M` suara, `H` klakson, `Z` mode zen, `R` reset posisi, `Esc` pengaturan) serta tombol sentuh di layar untuk perangkat HP/tablet.
+- **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
+- **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
+
+## 4.15.0
+
+- **Penambahan 3 kendaraan baru** — Menambahkan 3 pilihan kendaraan baru, yaitu Truk Kargo, Bus Angkutan, dan Jeep Offroad.
+
+- **Penambahan pilihan warna kendaraan dengan spektrum** — Menambahkan pilihan warna kendaraan dengan spektrum agar lebih fleksibel dan bervariasi.
+
+- **Perbaikan Z-Index UI pemutar musik** — Memperbaiki posisi z-index UI pemutar musik agar tidak menimpa UI pengaturan.
+
+- **Memperbaiki Karakteristik Lokasi Distrik Kekosongan** — Membuat agar distrik kekosongan tetap tersedia dengan pilihan lalu lintas seperti di lokasi lain. Opsi 1 ruas dikecualikan untuk menambahkan lalu lintas.
+
+- **Mengubah Suara Engine** — Melakukan penyesuaian berupa perubahan suara engine dari kendaraan bus, truk, dan jeep offroad.
+
+- **Default 60 km/h** — Mengubah kecepatan maksimal default kendaraan dari 68 km/h menjadi 60 km/h saat mode autodrive aktif.
+
+## 4.14.0
+
+- **Efisiensi model cars.js** — Melakukan efisiensi ukuran dan bentuk semua model mobil pada file cars.js dari sekitar 1.600 KB menjadi 73,2 KB saja dengan tetap mempertahankan detail dan geometri.
+
+- **Menghilangkan suara engine mobil saat pause** — Menghilangkan suara seluruh engine mobil (mobil pemain dan NPC) saat pengguna menekan tombol pause.
+
+- **Memperbaiki pemutaran musik** — Membuat mode acak pada pemutaran musik menjadi pengacakan urutan playlist, bukan mengacakan antrean lagu.
+
+## 4.13.0
+
+- **Fitur Pause (Time Freeze)** — Menambahkan tombol *Pause* di sudut kiri bawah tepat di samping tombol **PENGATURAN** (serta pintasan keyboard `P`) untuk membekukan waktu permainan seketika. Mobil, roda, lalu lintas NPC, hujan, jarak tempuh, dan audio NPC berhenti di posisinya sementara kamera tetap dapat diganti untuk menikmati atau memotret suasana.
+
+- **Notifikasi Dynamic Island** — Memperbarui notifikasi di tengah atas layar dengan animasi mulus menyerupai *Dynamic Island* iPhone: muncul sebagai lingkaran kecil yang turun dari atas, melebar menjadi kapsul berisi teks, lalu kembali mengecil menjadi lingkaran dan naik menghilang ke atas layar.
+
+- **Penyesuaian Kapasitas Pencahayaan (`js/materials.js`)** — Meningkatkan batas konstanta lampu menjadi `LAMPS = 14`, `SHADOW_MAP_SIZE = 6`, dan `NPC_LIGHTS = 16` agar pencahayaan lampu jalan dan kendaraan NPC semakin padat dan menyeluruh.
+
+## 4.12.0
+
+- **Dua Sumber Cahaya Lampu Depan & Lampu Rem (Pemain & NPC)** — Mengubah sistem pencahayaan mobil menjadi dua sumber cahaya terpisah untuk lampu depan (kiri dan kanan) serta dua sumber cahaya terpisah untuk lampu rem/belakang (kiri dan kanan) pada mobil pemain maupun mobil NPC, tanpa bulatan cahaya di dekat lensa atau bidang tambahan. Posisi sumber cahaya dihitung langsung dari geometri mesh lampu masing-masing model (`coupe`, `tourer`, `pickup`, dan `sport`) melalui sistem *shader* (hingga 8 NPC) dan lampu nyata (*SpotLight*/*PointLight*) di permukaan jalan untuk pemain serta 2 NPC terdekat. Lampu rem NPC juga ikut menyala lebih terang saat memperlambat laju.
+
+- **Konfirmasi Saat Menutup Website / Tab Browser** — Menambahkan pop-up konfirmasi *"Apakah Anda yakin ingin menutup website ini?"* dengan opsi **Iya** dan **Batal** yang selaras dengan tema visual game (untuk navigasi kembali/exit), serta perlindungan *beforeunload* bawaan browser saat pengguna mencoba menutup atau memuat ulang tab.
+
+## 4.11.2
+
+- **Membperbaiki cars.js** — Memperbaiki bentuk, geometri, dan susunan cars.js.
+
+## 4.11.0
+
+- **Penyeragaman Tampilan Spotify ke YouTube Music (Tanpa Embed Spotify)** — Menghilangkan penggunaan *embed* Spotify sepenuhnya dan menyamakan tampilan maupun alur pemutarannya agar konsisten dengan antarmuka YouTube Music.
+
+## 4.10.0
+
+- **Pencarian Lagu Penuh di YouTube Music Berdasarkan Metadata Spotify** — Sistem kini membaca judul dan nama artis dari tautan Spotify yang dimasukkan, lalu mencarikan lagu beserta artis yang cocok secara penuh di YouTube Music agar bisa ditampilkan dan diputar utuh.
+
+- **Perapian Penyok pada Atap dan Pintu Kendaraan** — Seluruh bagian penyok pada area atap dan pintu mobil dirapikan secara menyeluruh agar permukaan bodi terlihat lebih mulus.
+
+## 4.9.0
+
+- **Pencarian Otomatis via YouTube Music untuk Link Spotify** — Karena Spotify membatasi akses penuh lagu, setiap kali pemain memasukkan tautan lagu tunggal atau playlist Spotify, sistem akan langsung mencari lagu maupun daftar lagu tersebut di YouTube Music lalu menggabungkannya menjadi playlist atau single yang siap diputar.
+- **Penyesuaian Kamera Orbit** — Mengatur jarak kamera orbit agar lebih dekat serta memperlambat kecepatan putarannya saat mengelilingi kendaraan.
+
+## 4.8.0
+
+- **Penyederhanaan Lingkungan Sektor 04.** Saat distrik Sektor 04 dipilih, hanya gedung-gedung pabrik polos yang dirender tanpa gedung lain, pohon, mobil parkir di pinggir jalan, maupun payung.
+
+- **Penambahan Kamera Sisi Ban.** Kamera diposisikan di sebelah ban untuk memperlihatkan sisi ban depan secara langsung, yakni ban kiri depan saat sisi kemudi kanan dipilih dan ban kanan depan saat sisi kemudi kiri dipilih.
+
+- **Penambahan Kamera Orbit dan Penyesuaian Nama Kamera.** Kamera orbit ditambahkan untuk mengelilingi mobil secara halus dengan jarak sedekat kamera luar, sementara nama opsi kamera luar diubah menjadi belakang dan kamera jauh menjadi belakang jauh.
+
+## 4.7.0
+
+- **Pemindahan bar volume** — Memindahkan bar volume ke sebelah kiri tombol volume agar tidak menimpa panel now playing.
+
+- **Support Spotify** — Menambahkan dukungan link lagu dan playlist Spotify untuk diputar.
+
+## 4.6.0
+
+- **Pemindahan Kontrol Kecepatan Autodrive ke Speedometer** — Menghapus teks jelajah km/jam serta tombol plus dan minus di bawah tombol autodrive, lalu memindahkannya ke panel speedometer di sudut kanan bawah berupa panah segitiga minimalis atas dan bawah untuk menaikkan atau menurunkan kecepatan statis autodrive.
+
+- **Penambahan Tombol/Toggle Volume YouTube Music** — Menambahkan kontrol volume terpisah untuk musik YouTube Music di sebelah kiri tombol shuffle dengan wadah/home tersendiri di luar lima tombol utama pemutar musik.
+
+- **Penyelarasan Lebar dan Posisi UI Pemutar Musik** — Menyamakan lebar dan perataan panel now playing dengan daftar putar serta menyelaraskan tata letak tombol volume agar seluruh antarmuka pemutar terlihat lebih rapi dan sejajar.
+
+## 4.5.0
+
+- **Tombol Shuffle** — Menambahkan tombol shuffle pada pemutar musik agar pemain dapat memutar lagu dalam urutan acak.
+
+- **Tombol Repeat** — Menambahkan tombol repeat untuk memungkinkan pemain mengulang pemutaran lagu atau playlist secara otomatis.
+
+- **Penghapusan Teks Offline** — Menghilangkan teks "Offline" yang berada di bagian kanan bawah tampilan agar antarmuka terlihat lebih bersih.
+
+- **Penghapusan Ikon Gembok** — Menghapus ikon gembok pada speedometer dan indikator jarak tempuh karena tidak memiliki fungsi yang diperlukan.
+
+- **Pratinjau Playlist** — Menampilkan daftar lagu dalam playlist yang sedang diputar ketika kursor diarahkan ke panel notifikasi atau panel pemutar musik, sehingga pemain dapat melihat antrean lagu yang akan diputar.
+
+
+## 4.4.0
+
+- **Penundaan Kemunculan Tombol Begin** — Mempertahankan teks "thisisummam Lonely Drive" agar tetap terlihat, sementara tombol Begin disembunyikan hingga seluruh aset dan elemen selesai dimuat. Setelah itu, tombol akan muncul dengan animasi halus dari bawah menuju tengah layar tanpa menampilkan layar pemuatan (loading screen).
+
+- **Integrasi YouTube Music** — Menambahkan tombol ikon musik yang membuka jendela pop-up kecil untuk memungkinkan pemain memasukkan tautan lagu tunggal atau playlist dari YouTube Music.
+
+- **Kontrol Pemutar Musik** — Menampilkan tombol Previous, Play/Pause, dan Next di samping ikon musik setelah pemutaran dimulai untuk memudahkan pemain mengontrol musik.
+
+- **Notifikasi Musik yang Sedang Diputar** — Menampilkan notifikasi kecil bergaya hover di bawah kontrol musik yang berisi judul lagu, nama artis, dan gambar sampul album. Informasi tersebut akan diperbarui secara otomatis ketika lagu berganti.

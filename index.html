@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>thisisummam-lonelydrive</title>
+  <meta name="description" content="Perjalanan malam tanpa ujung · 100% lokal &amp; offline." />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="thisisummam - Lonely Drive" />
+  <meta property="og:description" content="Perjalanan malam tanpa ujung · 100% lokal &amp; offline." />
+  <meta property="og:image" content="https://thisisummam-lonelydrive.vercel.app/og.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="thisisummam Lonely Drive" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="thisisummam - Lonely Drive" />
+  <meta name="twitter:description" content="Perjalanan malam tanpa ujung · 100% lokal &amp; offline." />
+  <meta name="twitter:image" content="https://thisisummam-lonelydrive.vercel.app/og.jpg" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href="https://thisisummam.vercel.app/lonelydrive/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="splash-active">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Branding Kiri Atas (saat splash awal berada di tengah layar) -->
+  <header class="hud-top" id="hudTop">
+    <div class="brand-title-wrap">
+      <span class="brand-main">thisisummam</span>
+      <span class="brand-sub">Lonely Drive</span>
+    </div>
+  </header>
+
+  <!-- Tombol & Mini Player YouTube Music (Kanan Atas) -->
+  <div class="music-dock" id="musicDock">
+    <div class="music-bar">
+      <div class="music-vol-wrap hidden" id="musicVolWrap">
+        <button class="music-vol-btn" id="btnMusicVol" type="button" title="Volume Musik" aria-label="Atur volume musik" aria-expanded="false">
+          <svg id="iconMusicVolOn" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconMusicVolMute" class="hidden" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <div class="music-vol-popover hidden" id="musicVolPopover" role="dialog" aria-label="Slider volume musik">
+          <button class="music-vol-mute-btn" id="btnMusicMute" type="button" title="Bisukan / Nyalakan" aria-label="Bisukan atau nyalakan musik">
+            <svg id="iconMusicMuteOn" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <svg id="iconMusicMuteOff" class="hidden" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <input class="music-vol-slider" id="musicVolSlider" type="range" min="0" max="100" step="1" value="85" aria-label="Volume YouTube Music" />
+          <span class="music-vol-pct" id="musicVolPct">85%</span>
+        </div>
+      </div>
+      <div class="music-controls hidden" id="musicControls" role="group" aria-label="Kontrol musik">
+        <button class="music-ctrl-btn" id="btnMusicShuffle" type="button" title="Acak (Shuffle)" aria-label="Acak daftar putar" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 3 21 3 21 8"></polyline>
+            <line x1="4" y1="20" x2="21" y2="3"></line>
+            <polyline points="21 16 21 21 16 21"></polyline>
+            <line x1="15" y1="15" x2="21" y2="21"></line>
+            <line x1="4" y1="4" x2="9" y2="9"></line>
+          </svg>
+        </button>
+        <button class="music-ctrl-btn" id="btnMusicPrev" type="button" title="Lagu Sebelumnya" aria-label="Lagu sebelumnya">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"></path>
+          </svg>
+        </button>
+        <button class="music-ctrl-btn music-ctrl-play" id="btnMusicPlayPause" type="button" title="Putar / Jeda" aria-label="Putar atau jeda lagu">
+          <svg id="iconMusicPlay" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+          <svg id="iconMusicPause" class="hidden" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
+          </svg>
+        </button>
+        <button class="music-ctrl-btn" id="btnMusicNext" type="button" title="Lagu Berikutnya" aria-label="Lagu berikutnya">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"></path>
+          </svg>
+        </button>
+        <button class="music-ctrl-btn music-ctrl-repeat" id="btnMusicRepeat" type="button" title="Ulangi: Mati" aria-label="Mode ulangi: mati">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="17 1 21 5 17 9"></polyline>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+            <polyline points="7 23 3 19 7 15"></polyline>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+          </svg>
+          <span class="repeat-one-badge hidden" id="repeatOneBadge">1</span>
+        </button>
+      </div>
+      <button class="music-toggle-btn" id="btnMusicToggle" type="button" title="YouTube Music / Spotify" aria-label="Buka pemutar musik">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13"></path>
+          <circle cx="6" cy="18" r="3"></circle>
+          <circle cx="18" cy="16" r="3"></circle>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Hover Notification: Lagu yang sedang diputar -->
+    <div class="music-now-playing hidden" id="musicNowPlaying" aria-live="polite">
+      <div class="music-cover-wrap">
+        <img class="music-cover hidden" id="musicCover" alt="Cover lagu" referrerpolicy="no-referrer" />
+        <div class="music-cover-fallback" id="musicCoverFallback" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </div>
+      </div>
+      <div class="music-meta">
+        <strong id="musicTrackTitle">Memuat lagu...</strong>
+        <span id="musicTrackArtist">YouTube Music</span>
+      </div>
+      <div class="music-eq" id="musicEq" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <!-- Daftar putar (muncul saat hover di mode playlist) -->
+    <div class="music-queue hidden" id="musicQueue" aria-label="Daftar putar playlist">
+      <div class="music-queue-head">
+        <span>DAFTAR PUTAR</span>
+        <em id="musicQueueCount">0 lagu</em>
+      </div>
+      <div class="music-queue-list" id="musicQueueList"></div>
+    </div>
+
+    <!-- Window Popover Input Link YouTube Music / Spotify -->
+    <div class="music-popover hidden" id="musicPopover" role="dialog" aria-label="Pemutar YouTube Music dan Spotify">
+      <div class="music-popover-head">
+        <span>YOUTUBE MUSIC · SPOTIFY</span>
+        <button class="music-close-btn" id="btnMusicClose" type="button" title="Tutup" aria-label="Tutup jendela musik">×</button>
+      </div>
+
+      <div class="music-mode-tabs" role="tablist">
+        <button class="music-mode-btn active" id="musicModeSingle" type="button" role="tab">SINGLE</button>
+        <button class="music-mode-btn" id="musicModePlaylist" type="button" role="tab">PLAYLIST</button>
+      </div>
+
+      <form class="music-form" id="musicForm" novalidate>
+        <input
+          class="music-url-input"
+          id="musicUrlInput"
+          type="url"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="https://music.youtube.com/watch?v=..."
+        />
+        <small class="music-hint" id="musicUrlHint">Link lagu single dari music.youtube.com atau open.spotify.com</small>
+        <p class="music-error hidden" id="musicError" role="alert"></p>
+        <div class="music-popover-actions">
+          <button class="music-stop-btn hidden" id="btnMusicStop" type="button">HENTIKAN</button>
+          <button class="music-submit-btn" id="btnMusicSubmit" type="submit">PUTAR</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Player YouTube IFrame (tersembunyi) -->
+  <div class="ytm-hidden-player" aria-hidden="true">
+    <div id="ytmPlayerHost"></div>
+  </div>
+
+  <!-- Layer Splash Awal (hanya tombol mulai di bawah teks branding) -->
+  <div class="splash-overlay" id="splashOverlay">
+    <button class="splash-start-btn" id="btnSplashStart" type="button">MULAI</button>
+  </div>
+
+  <!-- HUD Bawah -->
+  <footer class="hud-bottom" id="hudBottom">
+    <!-- Kiri: Kilometer + Tombol Pengaturan -->
+    <div class="hud-left-stack">
+      <div class="hud-card hud-card-left">
+        <div class="hud-card-inner">
+          <div class="hud-value-wrap">
+            <strong id="distDisplay">0.0</strong>
+            <span>KILOMETER</span>
+            <small class="hud-total-sub">TOTAL <em id="hudTotalKm">0.0</em> KM</small>
+          </div>
+        </div>
+      </div>
+      <div class="settings-rail-left">
+        <button class="settings-btn-left" id="btnSettingsIcon" title="Pengaturan (Esc)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>PENGATURAN</span>
+        </button>
+        <button class="pause-btn-left" id="btnPause" type="button" title="Jeda / Time Freeze (P)" aria-label="Jeda atau lanjutkan waktu" aria-pressed="false">
+          <svg id="iconPause" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+          <svg id="iconPlay" class="hidden" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+            <path d="M7 4v16l13-8z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tengah: Radar Mini Rute + Autodrive -->
+    <div class="hud-center">
+      <canvas id="routeCanvas" width="120" height="72" aria-hidden="true"></canvas>
+      <div class="autodrive-wrap">
+        <button class="autodrive-bracket active" id="btnAutodrive" title="Autodrive (F)">
+          <span class="brk">[</span>
+          <span class="lbl">AUTODRIVE</span>
+          <span class="brk">]</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Kanan: Kecepatan + Ikon Utility -->
+    <div class="hud-right-stack">
+      <div class="hud-card hud-card-right">
+        <div class="hud-card-inner">
+          <div class="speed-cruise-arrows" id="speedCruiseArrows" aria-label="Kecepatan statis autodrive">
+            <button class="cruise-tri-btn" id="btnCruiseUp" type="button" title="Tambah kecepatan autodrive" aria-label="Tambah kecepatan autodrive">
+              <svg viewBox="0 0 12 8" width="10" height="7" fill="currentColor" aria-hidden="true">
+                <polygon points="6,0 12,8 0,8"></polygon>
+              </svg>
+            </button>
+            <button class="cruise-tri-btn" id="btnCruiseDown" type="button" title="Kurangi kecepatan autodrive" aria-label="Kurangi kecepatan autodrive">
+              <svg viewBox="0 0 12 8" width="10" height="7" fill="currentColor" aria-hidden="true">
+                <polygon points="0,0 12,0 6,8"></polygon>
+              </svg>
+            </button>
+          </div>
+          <div class="hud-value-wrap right">
+            <strong id="speedDisplay">0.0</strong>
+            <span>KILOMETER PER JAM</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="utility-rail">
+        <button class="util-btn" id="btnCamera" title="Ganti Kamera (C)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+        </button>
+        <button class="util-btn active" id="btnLights" title="Lampu Depan (L)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"></path>
+          </svg>
+        </button>
+        <button class="util-btn" id="btnAudio" title="Suara (M)">
+          <svg id="iconAudioOn" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <svg id="iconAudioOff" class="hidden" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <button class="util-btn" id="btnZen" title="Mode Zen (H)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Kontrol Sentuh HP/Tablet -->
+  <div class="touch-controls" id="touchControls">
+    <div class="touch-group">
+      <button class="touch-btn" id="touchLeft" aria-label="Belok kiri">◂</button>
+      <button class="touch-btn" id="touchRight" aria-label="Belok kanan">▸</button>
+    </div>
+    <div class="touch-group touch-pedals">
+      <button class="touch-btn touch-small" id="touchBrake" aria-label="Rem">REM</button>
+      <button class="touch-btn touch-small" id="touchGas" aria-label="Gas">GAS</button>
+    </div>
+  </div>
+
+  <!-- Notifikasi Singkat -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"><span class="toast-text" id="toastText"></span></div>
+
+  <!-- Tombol tampilkan ulang HUD saat Mode Zen aktif -->
+  <button class="zen-restore hidden" id="btnRestoreHud">TAMPILKAN HUD</button>
+
+  <!-- Panel Pengaturan / Menu Utama -->
+  <div class="menu-overlay hidden" id="menuOverlay">
+    <div class="menu-card">
+      <div class="menu-header">
+        <div>
+          <div class="brand-title-wrap menu-brand-wrap">
+            <span class="brand-main">thisisummam</span>
+            <span class="brand-sub">Lonely Drive</span>
+          </div>
+          <p class="menu-sub">Perjalanan malam tanpa ujung · 100% lokal &amp; offline</p>
+        </div>
+        <button class="close-btn" id="btnCloseMenu" title="Tutup">×</button>
+      </div>
+
+      <nav class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="world">DISTRIK</button>
+        <button class="tab-btn" data-tab="style">ATMOSFER</button>
+        <button class="tab-btn" data-tab="vehicle">KENDARAAN</button>
+      </nav>
+
+      <!-- Tab: DISTRIK -->
+      <section class="tab-panel active" id="tab-world">
+        <div class="field-row">
+          <span class="field-label">LOKASI</span>
+          <div class="stepper">
+            <button class="step-arrow" id="locPrev">◂</button>
+            <div class="step-info">
+              <strong id="locName">KOTA NEON</strong>
+              <small id="locSub">Gedung pencakar langit &amp; jembatan layang</small>
+            </div>
+            <button class="step-arrow" id="locNext">▸</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">GAYA JALAN</span>
+          <div class="stepper">
+            <button class="step-arrow" id="roadPrev">◂</button>
+            <div class="step-info">
+              <strong id="roadName">NORMAL</strong>
+              <small>Karakter tikungan &amp; elevasi</small>
+            </div>
+            <button class="step-arrow" id="roadNext">▸</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">JUMLAH RUAS</span>
+          <div class="chip-grid chip-grid-3" id="laneChips"></div>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">LAJUR KEMUDI</span>
+          <div class="chip-grid chip-grid-2" id="driveSideChips"></div>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">LALU LINTAS</span>
+          <div class="chip-grid chip-grid-3" id="trafficChips"></div>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">SEED RUTE</span>
+          <div class="seed-group">
+            <input type="text" id="seedInput" maxlength="16" value="LONELY01" placeholder="KODE SEED" />
+            <button class="btn-secondary" id="btnRandomSeed">ACAK</button>
+            <button class="btn-secondary" id="btnCopySeed">SALIN</button>
+          </div>
+        </div>
+
+        <div class="stats-bar">
+          <span>Total Jarak Tersimpan: <strong id="totalKmDisplay">0.0 km</strong></span>
+          <button class="btn-link" id="btnResetStats">Reset Jarak</button>
+        </div>
+      </section>
+
+      <!-- Tab: ATMOSFER -->
+      <section class="tab-panel" id="tab-style">
+        <div class="field-block">
+          <span class="field-label">NUANSA MALAM</span>
+          <div class="chip-grid" id="timeChips"></div>
+        </div>
+
+        <div class="field-block">
+          <span class="field-label">CUACA</span>
+          <div class="chip-grid chip-grid-3" id="weatherChips"></div>
+        </div>
+      </section>
+
+      <!-- Tab: KENDARAAN -->
+      <section class="tab-panel" id="tab-vehicle">
+        <div class="car-preview-box" id="carPreviewBox">
+          <canvas id="carPreviewCanvas" aria-label="Preview 3D mobil yang dipilih"></canvas>
+          <button type="button" class="step-arrow car-preview-arrow car-preview-prev" id="vehPrev" aria-label="Kendaraan sebelumnya">◂</button>
+          <button type="button" class="step-arrow car-preview-arrow car-preview-next" id="vehNext" aria-label="Kendaraan berikutnya">▸</button>
+          <div class="car-preview-badge">
+            <strong id="previewCarName">COUPE</strong>
+            <span id="previewCarColor">Hitam</span>
+          </div>
+          <div class="car-preview-hint">Seret untuk memutar</div>
+        </div>
+
+        <div class="field-block">
+          <span class="field-label">WARNA MOBIL</span>
+          <div class="swatch-row" id="colorSwatches"></div>
+        </div>
+      </section>
+
+      <div class="menu-footer">
+        <button class="btn-secondary" id="btnGenerateWorld">BUAT ULANG RUTE</button>
+        <button class="btn-primary" id="btnStartDrive">MULAI BERKENDARA</button>
+      </div>
+
+      <div class="key-hints">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Kemudi</span>
+        <span><kbd>F</kbd> Autodrive</span>
+        <span><kbd>C</kbd> Kamera</span>
+        <span><kbd>L</kbd> Lampu</span>
+        <span><kbd>M</kbd> Suara</span>
+        <span><kbd>H</kbd> Klakson</span>
+        <span><kbd>Z</kbd> Zen</span>
+        <span><kbd>P</kbd> Pause</span>
+        <span><kbd>R</kbd> Reset Posisi</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pop-up Konfirmasi Menutup Website -->
+  <div class="exit-overlay hidden" id="exitConfirmOverlay" role="dialog" aria-modal="true" aria-labelledby="exitConfirmTitle">
+    <div class="exit-card">
+      <h2 class="exit-title" id="exitConfirmTitle">Apakah Anda yakin ingin menutup website ini?</h2>
+      <div class="exit-actions">
+        <button class="btn-secondary exit-btn" id="btnExitCancel" type="button">Batal</button>
+        <button class="btn-primary exit-btn" id="btnExitYes" type="button">Iya</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/prng.js"></script>
+  <script src="js/worlds.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/three.min.js"></script>
+  <script src="js/city.js"></script>
+  <script src="js/materials.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/cars.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/render3d.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
