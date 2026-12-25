@@ -32,6 +32,12 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
 - **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
 
+## 4.17.1
+
+- **Memperbaiki typo** — Memperbaiki typo pada kalimat "setiap 5 km" menjadi "setiap 1 km pada pengaturan pemilihan opsi 1000 Jembatan lokasi distrik.
+
+- **Memperbaiki default speed** — Ketidaksengajaan mengembalikan default speed menjadi 68 km/j. Sudah diperbaiki dan value-nya kembali lagi menjadi 60 km/j.
+
 ## 4.17.0
 
 - **Perbaikan visual depan truk dan bus** — Memperbaiki visual depan truk dan bus (bagian headlights dan grill) agar tampak lebih cocok dengan truk dan bus di dunia nyata.

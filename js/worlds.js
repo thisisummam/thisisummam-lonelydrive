@@ -95,7 +95,7 @@
       id: 'seribu_jembatan',
       district: 'bridges',
       name: '1000 JEMBATAN',
-      subtitle: 'Jembatan megah & sungai tiap 5 km',
+      subtitle: 'Jembatan megah & sungai tiap 1 km',
       buildingDensity: 0.62,
       buildingMinH: 0.9,
       buildingMaxH: 2.6,

@@ -61,7 +61,7 @@
     };
 
     this.autodrive = true;
-    this.cruiseKmh = 68;
+    this.cruiseKmh = 60;
     this.speed = 0;
     this.maxSpeedBase = 12200;
     this.playerX = -0.34; // Posisi jalur kiri seperti di referensi
