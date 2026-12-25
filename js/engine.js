@@ -61,7 +61,7 @@
     };
 
     this.autodrive = true;
-    this.cruiseKmh = 60;
+    this.cruiseKmh = 68;
     this.speed = 0;
     this.maxSpeedBase = 12200;
     this.playerX = -0.34; // Posisi jalur kiri seperti di referensi
@@ -69,6 +69,7 @@
     this.baseIndex = 0;
     this.segments = [];
     this.lastY = 0;
+    this.lastRawY = 0;
     this.genIndex = 0;
     this.sessionKm = 0;
     this.totalKm = this.loadTotalKm();
@@ -132,6 +133,7 @@
     this.baseIndex = 0;
     this.genIndex = 0;
     this.lastY = 0;
+    this.lastRawY = 0;
     this.playerZ = 0;
     this.playerX = this.getPreferredLaneX();
     this.sessionKm = 0;
@@ -177,34 +179,67 @@
 
   LonelyDriveEngine.prototype.addSegment = function (curve, y) {
     const idx = this.genIndex++;
-    const loc = this.settings.location;
-    const isAlt = Math.floor(idx / 3) % 2 === 1;
+    const rawDelta = y - this.lastRawY;
+    this.lastRawY = y;
+    let segCurve = curve;
+    let segY = this.lastY + rawDelta;
+    // Pada distrik 1000 Jembatan, luruskan segmen jembatan & sambungkan kedua ujungnya secara mulus
+    // menggunakan akumulasi delta + peredam kosinus agar tidak ada lompatan atau tekukan tajam.
+    if (this.city && this.city.district === 'bridges' && this.city.getBridgeByNum && this.city.BRIDGE_PERIOD) {
+      const num = Math.max(1, Math.round(idx / this.city.BRIDGE_PERIOD));
+      const b = this.city.getBridgeByNum(num);
+      const TRANS = 32; // ~86 m transisi halus sebelum masuk & sesudah keluar jembatan
+      if (b) {
+        if (idx >= b.start && idx <= b.end) {
+          if (b.baseY === null || b.baseY === undefined) b.baseY = this.lastY;
+          segCurve = 0;
+          if (b.hasSlope && b.len > 0) {
+            const uNext = Math.min(1, (idx + 1 - b.start) / b.len);
+            const rise = (t) => 0.5 * (1 - Math.cos(t * Math.PI * 2)) * b.slopeH * 400; // YS = 0.0025 => 1 m = 400
+            segY = b.baseY + rise(uNext);
+          } else {
+            segY = b.baseY;
+          }
+        } else if (idx >= b.start - TRANS && idx < b.start) {
+          const t = (b.start - idx) / TRANS; // 1 -> 0 saat mendekati ujung awal jembatan
+          const blend = 0.5 - 0.5 * Math.cos(t * Math.PI);
+          segY = this.lastY + rawDelta * blend;
+          segCurve = curve * blend;
+        } else if (idx > b.end && idx <= b.end + TRANS) {
+          const t = (idx - b.end) / TRANS; // 0 -> 1 saat menjauh dari ujung akhir jembatan
+          const blend = 0.5 - 0.5 * Math.cos(t * Math.PI);
+          segY = this.lastY + rawDelta * blend;
+          segCurve = curve * blend;
+        }
+      }
+    }
     const seg = {
       index: idx,
       p1: { world: { x: 0, y: this.lastY, z: idx * SEGMENT_LENGTH }, camera: {}, screen: {} },
-      p2: { world: { x: 0, y: y, z: (idx + 1) * SEGMENT_LENGTH }, camera: {}, screen: {} },
-      curve: curve,
+      p2: { world: { x: 0, y: segY, z: (idx + 1) * SEGMENT_LENGTH }, camera: {}, screen: {} },
+      curve: segCurve,
       sprites: [],
     };
-    seg.sprites = this.city.segmentProps(idx, curve);
+    seg.sprites = this.city.segmentProps(idx, segCurve);
     this.segments.push(seg);
-    this.lastY = y;
+    this.lastY = segY;
   };
 
   LonelyDriveEngine.prototype.addRoad = function (enter, hold, leave, curve, yDelta) {
     const startY = this.lastY;
+    this.lastRawY = startY; // Selaraskan acuan delta agar tidak ada lonjakan di awal segmen addRoad berikutnya
     const endY = startY + yDelta * SEGMENT_LENGTH;
     const total = enter + hold + leave;
     for (let n = 0; n < enter; n++) {
-      this.addSegment(easeIn(0, curve, n / enter), easeInOut(startY, endY, n / total));
+      this.addSegment(easeIn(0, curve, n / enter), easeInOut(startY, endY, (n + 1) / total));
     }
     for (let n = 0; n < hold; n++) {
-      this.addSegment(curve, easeInOut(startY, endY, (enter + n) / total));
+      this.addSegment(curve, easeInOut(startY, endY, (enter + n + 1) / total));
     }
     for (let n = 0; n < leave; n++) {
       this.addSegment(
         easeInOut(curve, 0, n / leave),
-        easeInOut(startY, endY, (enter + hold + n) / total)
+        easeInOut(startY, endY, (enter + hold + n + 1) / total)
       );
     }
   };

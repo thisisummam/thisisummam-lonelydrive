@@ -94,6 +94,7 @@
     initSky(e);
     initStrips(e);
     initPools(e);
+    initBridgeSystem(e);
 
     // Siluet kota jauh (perspektif atmosfer: kabut lebih tipis)
     const farGeo = ZenModels.buildShapes().bBox;
@@ -530,6 +531,7 @@
   function buildWorldStatics(e) {
     const st = e.settings;
     const isVoid = st.location.district === 'void';
+    const isBridges = st.location.district === 'bridges';
     const elev = st.location.district === 'viaduct';
     const lanes = st.roadLanes ? st.roadLanes.lanes : 4;
     e.strips.forEach((s) => {
@@ -542,6 +544,13 @@
       else s.mesh.visible = false;
     });
     e.farMesh.visible = !isVoid;
+    if (e.bridgeGroup) {
+      e.bridgeGroup.visible = isBridges;
+      if (!isBridges && e.activeBridgeObj) {
+        e.activeBridgeObj.visible = false;
+      }
+      e.activeBridgeKey = null;
+    }
     e.farGround.position.y = elev ? -CityGen.DECK_DROP - 6 : -18;
 
     const r = PRNG.createRng(st.seed + '_CITY_' + st.location.id);
@@ -769,6 +778,7 @@
   function computeRoad(e, base, f, seg) {
     const { hx, hz, hh, hy } = e;
     const a0 = seg(0).p1.world.y, y0 = a0 + (seg(0).p2.world.y - a0) * f;
+    e.worldY0 = y0;
     const k0 = seg(0).curve * K, back = f * SEG;
     hh[BACK] = -k0 * back;
     hx[BACK] = Math.sin(k0 * back / 2) * back;
@@ -791,6 +801,34 @@
   /** Titik jalan pada jarak d (satuan) di depan mobil. */
   function roadAt(e, d, f, lat, out) {
     const k = clamp(BACK + f + d / SEG, 0, TOTAL - 2), i = Math.floor(k), t = k - i;
+    const h = e.hh[i] + (e.hh[i + 1] - e.hh[i]) * t;
+    out.x = e.hx[i] + (e.hx[i + 1] - e.hx[i]) * t + Math.cos(h) * lat;
+    out.z = e.hz[i] + (e.hz[i + 1] - e.hz[i]) * t + Math.sin(h) * lat;
+    out.y = e.hy[i] + (e.hy[i + 1] - e.hy[i]) * t;
+    out.h = h;
+    return out;
+  }
+
+  /** Seperti roadAt, namun mengekstrapolasi murni di luar batas array agar objek besar (jembatan/sungai/kapal) tidak pernah ikut terseret mobil. */
+  function roadAtUnclamped(e, d, f, lat, out) {
+    const k = BACK + f + d / SEG;
+    if (k < 0) {
+      const h = e.hh[0], dist = -k * SEG;
+      out.x = e.hx[0] - Math.sin(h) * dist + Math.cos(h) * lat;
+      out.z = e.hz[0] + Math.cos(h) * dist + Math.sin(h) * lat;
+      out.y = e.hy[0];
+      out.h = h;
+      return out;
+    }
+    if (k > TOTAL - 2) {
+      const last = TOTAL - 1, h = e.hh[last], dist = (k - last) * SEG;
+      out.x = e.hx[last] + Math.sin(h) * dist + Math.cos(h) * lat;
+      out.z = e.hz[last] - Math.cos(h) * dist + Math.sin(h) * lat;
+      out.y = e.hy[last];
+      out.h = h;
+      return out;
+    }
+    const i = Math.floor(k), t = k - i;
     const h = e.hh[i] + (e.hh[i + 1] - e.hh[i]) * t;
     out.x = e.hx[i] + (e.hx[i + 1] - e.hx[i]) * t + Math.cos(h) * lat;
     out.z = e.hz[i] + (e.hz[i + 1] - e.hz[i]) * t + Math.sin(h) * lat;
@@ -904,6 +942,7 @@
     e.farGround.position.y = Math.min(-18, minRoadY - (elevNow ? CityGen.DECK_DROP + 6 : 6));
 
     /* pita jalan */
+    const isBridgesNow = st.location.district === 'bridges' && e.city && e.city.getBridgeAt;
     const vBase = base % 3000;
     for (const s of e.strips) {
       if (!s.mesh.visible) continue;
@@ -911,10 +950,17 @@
       const xa = s.a[0] * hw + s.a[1], xb = s.b[0] * hw + s.b[1], u = Math.abs(xb - xa) / s.tu;
       const nor = s.isVert ? s.g.attributes.normal.array : null;
       const ns = s.sideHint ? -s.sideHint : 1;
+      const hideOnBridge = isBridgesNow && s.when === 'ground';
       for (let k = 0; k < TOTAL; k++) {
         const c = Math.cos(hh[k]), n = Math.sin(hh[k]), o = k * 6, v = (vBase + k - BACK) * SEG / s.tv;
-        pos[o] = hx[k] + c * xa; pos[o + 1] = hy[k] + s.y0; pos[o + 2] = hz[k] + n * xa;
-        pos[o + 3] = hx[k] + c * xb; pos[o + 4] = hy[k] + s.y1; pos[o + 5] = hz[k] + n * xb;
+        const onBrg = hideOnBridge && e.city.getBridgeAt(base + k - BACK) !== null;
+        if (onBrg) {
+          pos[o] = hx[k]; pos[o + 1] = hy[k] - 40; pos[o + 2] = hz[k];
+          pos[o + 3] = hx[k]; pos[o + 4] = hy[k] - 40; pos[o + 5] = hz[k];
+        } else {
+          pos[o] = hx[k] + c * xa; pos[o + 1] = hy[k] + s.y0; pos[o + 2] = hz[k] + n * xa;
+          pos[o + 3] = hx[k] + c * xb; pos[o + 4] = hy[k] + s.y1; pos[o + 5] = hz[k] + n * xb;
+        }
         uv[k * 4] = 0; uv[k * 4 + 1] = v; uv[k * 4 + 2] = u; uv[k * 4 + 3] = v;
         if (nor) {
           nor[o] = c * ns; nor[o + 1] = 0.15; nor[o + 2] = n * ns;
@@ -1319,7 +1365,528 @@
     });
     e.sparkGeo.attributes.position.needsUpdate = true;
 
+    if (st.location.district === 'bridges') updateBridgeSystem(e, base, f, dt);
     e.gl.render(e.scene, cam);
     V2.set(0, 0, 0);
   };
+
+  /* ---------- Sistem Jembatan 5 km, Sungai, Lampu Jembatan & Kapal (Distrik 1000 Jembatan) ---------- */
+  function initBridgeSystem(e) {
+    e.bridgeGroup = new T.Group();
+    e.bridgeGroup.visible = false;
+    e.scene.add(e.bridgeGroup);
+    e.activeBridgeObj = null;
+    e.activeBridgeKey = null;
+    e.activeBridgeData = null;
+
+    // Material bersama untuk performa 60fps
+    e.bridgeMats = {
+      steel: new T.MeshStandardMaterial({ color: 0x3b4f6e, roughness: 0.45, metalness: 0.65, envMap: e.envMap, envMapIntensity: 0.35 }),
+      steelDark: new T.MeshStandardMaterial({ color: 0x1d2b44, roughness: 0.55, metalness: 0.55, envMap: e.envMap, envMapIntensity: 0.2 }),
+      concrete: new T.MeshStandardMaterial({ color: 0x26354d, roughness: 0.88, metalness: 0.08 }),
+      cable: new T.MeshStandardMaterial({ color: 0x627ea8, roughness: 0.38, metalness: 0.8 }),
+      lampGlow: new T.MeshBasicMaterial({ color: 0xcbe9ff, toneMapped: false }),
+      beaconRed: new T.MeshBasicMaterial({ color: 0xff2840, toneMapped: false }),
+      deckEdgeGlow: new T.MeshBasicMaterial({ color: 0x5ab8ff, toneMapped: false }),
+      hullDark: new T.MeshStandardMaterial({ color: 0x151e2e, roughness: 0.7, metalness: 0.25 }),
+      hullRed: new T.MeshStandardMaterial({ color: 0x5e1b24, roughness: 0.68, metalness: 0.2 }),
+      hullBlue: new T.MeshStandardMaterial({ color: 0x1a3f70, roughness: 0.65, metalness: 0.25 }),
+      hullWhite: new T.MeshStandardMaterial({ color: 0xd8e2f0, roughness: 0.48, metalness: 0.15 }),
+      windowWarm: new T.MeshBasicMaterial({ color: 0xffd28a, toneMapped: false }),
+      windowCyan: new T.MeshBasicMaterial({ color: 0x8be2ff, toneMapped: false }),
+      navRed: new T.MeshBasicMaterial({ color: 0xff2a38, toneMapped: false }),
+      navGreen: new T.MeshBasicMaterial({ color: 0x2cff7d, toneMapped: false }),
+      navWhite: new T.MeshBasicMaterial({ color: 0xf4fbff, toneMapped: false }),
+      wake: new T.MeshBasicMaterial({ color: 0x99d6ff, transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide }),
+      water: new T.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uFog: U.fogColor,
+          uFogDensity: U.fogDensity,
+        },
+        vertexShader: `
+          varying vec3 vWorld;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorld = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uFog;
+          uniform float uFogDensity;
+          varying vec3 vWorld;
+          varying vec2 vUv;
+          void main() {
+            float wave1 = sin(vWorld.x * 0.14 + uTime * 1.4 + sin(vWorld.z * 0.18 - uTime * 0.9));
+            float wave2 = sin(vWorld.z * 0.26 - uTime * 1.1 + vWorld.x * 0.08);
+            float shimmer = pow(max(0.0, wave1 * 0.5 + wave2 * 0.5), 4.0);
+            vec3 deep = vec3(0.015, 0.045, 0.105);
+            vec3 crest = vec3(0.09, 0.26, 0.48);
+            vec3 col = mix(deep, crest, shimmer * 0.65);
+            float dist = length(vWorld.xz);
+            float fogF = 1.0 - exp(-pow(dist * uFogDensity * 0.92, 2.0));
+            col = mix(col, uFog, clamp(fogF, 0.0, 1.0));
+            gl_FragColor = vec4(col, 0.96);
+          }
+        `,
+        transparent: true,
+        side: T.DoubleSide,
+      }),
+    };
+    e.bridgeContainerColors = [0x1c6ea4, 0x8f2828, 0x1d7068, 0x9e6c1c, 0x455a75, 0xc2d4e8];
+  }
+
+  function addBox(parent, w, h, d, mat, x, y, z, rx, ry, rz) {
+    const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    if (rx) m.rotation.x = rx;
+    if (ry) m.rotation.y = ry;
+    if (rz) m.rotation.z = rz;
+    parent.add(m);
+    return m;
+  }
+
+  function addRod(parent, a, b, radius, mat) {
+    const va = new T.Vector3(a[0], a[1], a[2]);
+    const vb = new T.Vector3(b[0], b[1], b[2]);
+    const dir = vb.clone().sub(va);
+    const len = dir.length();
+    if (len < 0.05) return null;
+    const g = new T.CylinderGeometry(radius, radius, len, 6);
+    const m = new T.Mesh(g, mat);
+    m.position.copy(va).add(vb).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
+    parent.add(m);
+    return m;
+  }
+
+  function boatHullPoly(pts, yBot, yTop, mat, flareTop) {
+    // Bangun lambung low-poly runcing (flatShading) dari profil 2D [x, z]
+    const n = pts.length;
+    const pos = [];
+    const f = flareTop !== undefined ? flareTop : 1.0;
+    const tri = (a, b, c) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); };
+    const top = pts.map(([x, z]) => [x * (f > 1 ? 1.0 + (f - 1) * 0.35 : 1), typeof yTop === 'function' ? yTop(x) : yTop, z * f]);
+    const bot = pts.map(([x, z]) => [x, typeof yBot === 'function' ? yBot(x) : yBot, z]);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      tri(bot[i], bot[j], top[j]);
+      tri(bot[i], top[j], top[i]);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return new T.Mesh(g, mat);
+  }
+
+  function boatDeckPoly(pts, yVal, mat, flare) {
+    const f = flare !== undefined ? flare : 1.0;
+    const shape = new T.Shape();
+    pts.forEach(([x, z], i) => {
+      const sx = x * (f > 1 ? 1.0 + (f - 1) * 0.35 : 1);
+      const sz = z * f;
+      if (i === 0) shape.moveTo(sx, -sz);
+      else shape.lineTo(sx, -sz);
+    });
+    shape.closePath();
+    const g = new T.ShapeGeometry(shape);
+    g.rotateX(-Math.PI / 2);
+    const m = new T.Mesh(g, mat);
+    m.position.y = typeof yVal === 'function' ? yVal(0) : yVal;
+    return m;
+  }
+
+  function buildShipMesh(e, type, scale) {
+    const bm = e.bridgeMats;
+    const g = new T.Group();
+    const s = scale || 1;
+    const std = (color, rough) => new T.MeshStandardMaterial({ color, roughness: rough !== undefined ? rough : 0.65, metalness: 0.08, flatShading: true, side: T.DoubleSide });
+    const glow = (color) => new T.MeshBasicMaterial({ color, toneMapped: false, side: T.DoubleSide });
+
+    if (type === 'trawler') {
+      // Referensi 1: Kapal trawler / tugboat low-poly merah-kuning dengan kabin putih beratap merah & pelampung oranye-putih
+      const redMat = std(0xd93535, 0.55);
+      const yellowMat = std(0xe8cd51, 0.6);
+      const keelMat = std(0x454a52, 0.72);
+      const deckMat = std(0xe8a855, 0.72);
+      const whiteMat = std(0xf2f5f8, 0.5);
+      const blueTrimMat = std(0x1f64b8, 0.55);
+      const glassMat = glow(0x52c7f2);
+      const pipeMat = std(0x6e737a, 0.62);
+      const boxMat = std(0x4c4a4e, 0.72);
+      const crateMat = std(0xebca83, 0.75);
+      const buoyOrange = std(0xeb8438, 0.6);
+
+      // Profil lambung (menghadap +X)
+      const keelPts = [[-5.6, -2.1], [1.2, -2.2], [4.2, -1.35], [5.8, 0], [4.2, 1.35], [1.2, 2.2], [-5.6, 2.1]];
+      const sheerY = (x) => (x > 0.6 ? 1.85 + (x - 0.6) * 0.14 : (x < -1.0 ? 1.55 : 1.55 + ((x + 1.0) / 1.6) * 0.3));
+      const stripeLo = (x) => (x > 0.6 ? 0.55 + (x - 0.6) * 0.04 : 0.55);
+      const stripeHi = (x) => (x > 0.6 ? 1.2 + (x - 0.6) * 0.06 : 1.2);
+
+      g.add(boatHullPoly(keelPts, 0.0, stripeLo, keelMat, 1.04));
+      g.add(boatHullPoly(keelPts, stripeLo, stripeHi, yellowMat, 1.08));
+      g.add(boatHullPoly(keelPts, stripeHi, sheerY, redMat, 1.15));
+      g.add(boatDeckPoly(keelPts, 1.18, deckMat, 1.05));
+
+      // Kabin putih dengan jendela biru terang & atap merah datar menjorok
+      addBox(g, 3.6, 2.35, 3.3, whiteMat, -1.5, 2.25, 0);
+      addBox(g, 3.95, 0.18, 3.65, redMat, -1.42, 3.52, 0);
+      addBox(g, 3.88, 0.1, 3.58, blueTrimMat, -1.42, 3.4, 0);
+      // Kaca depan & samping
+      addBox(g, 0.12, 1.35, 2.95, glassMat, 0.32, 2.58, 0, 0, 0, -0.14);
+      [-1, 1].forEach((side) => {
+        addBox(g, 1.4, 1.3, 0.12, glassMat, -0.65, 2.58, side * 1.66);
+        addBox(g, 1.15, 1.3, 0.12, glassMat, -2.25, 2.58, side * 1.66);
+        // Bingkai jendela biru tipis
+        addBox(g, 0.1, 1.38, 0.16, blueTrimMat, -1.48, 2.58, side * 1.67);
+      });
+
+      // Kotak mesin belakang & cerobong asap abu-abu melengkung
+      addBox(g, 1.3, 1.95, 1.45, boxMat, -4.15, 1.95, 0);
+      const curve = new T.CatmullRomCurve3([
+        new T.Vector3(-4.15, 2.85, 0),
+        new T.Vector3(-4.15, 4.35, 0),
+        new T.Vector3(-4.4, 5.15, 0),
+        new T.Vector3(-5.05, 5.35, 0),
+      ]);
+      const pipe = new T.Mesh(new T.TubeGeometry(curve, 10, 0.34, 8, false), pipeMat);
+      g.add(pipe);
+
+      // Tiang haluan tinggi & bendera segitiga merah-putih
+      addRod(g, [2.1, 1.2, 0], [2.1, 5.9, 0], 0.055, pipeMat);
+      const flagGeo = new T.BufferGeometry();
+      flagGeo.setAttribute('position', new T.Float32BufferAttribute([
+        2.1, 5.85, 0,
+        2.1, 5.1, 0,
+        1.05, 5.48, 0,
+      ], 3));
+      flagGeo.computeVertexNormals();
+      g.add(new T.Mesh(flagGeo, redMat));
+      const flagInnerGeo = new T.BufferGeometry();
+      flagInnerGeo.setAttribute('position', new T.Float32BufferAttribute([
+        1.98, 5.66, 0.02,
+        1.98, 5.29, 0.02,
+        1.32, 5.48, 0.02,
+      ], 3));
+      flagInnerGeo.computeVertexNormals();
+      g.add(new T.Mesh(flagInnerGeo, whiteMat));
+
+      // 3 pelampung oranye-putih di sisi kiri & kanan lambung belakang
+      [-1, 1].forEach((side) => {
+        [[-3.0, 0.42], [-4.1, 0.38], [-5.0, 0.28]].forEach(([bx, br]) => {
+          const ring = new T.Mesh(new T.TorusGeometry(br, br * 0.3, 6, 12), buoyOrange);
+          ring.position.set(bx, 1.05, side * 2.48);
+          ring.rotation.x = Math.PI * 0.06 * side;
+          g.add(ring);
+          const cap = new T.Mesh(new T.TorusGeometry(br * 0.99, br * 0.31, 6, 4, Math.PI * 0.55), whiteMat);
+          cap.position.copy(ring.position);
+          cap.rotation.copy(ring.rotation);
+          g.add(cap);
+        });
+      });
+
+      // Peti kayu kecil di dek depan
+      addBox(g, 1.05, 0.78, 0.95, crateMat, 3.35, 1.55, 0.75, 0, 0.22, 0);
+
+      // Jejak air (wake) lembut di belakang kapal
+      addBox(g, 10, 0.05, 4.4, bm.wake, -10.5, 0.06, 0);
+    } else {
+      // Referensi 2: Kapal cabin cruiser low-poly putih-biru dengan kaca panoramik biru muda & 2 mesin tempel biru
+      const whiteHull = std(0xeef4fa, 0.48);
+      const blueBand = std(0x2f74ab, 0.52);
+      const roofBlue = std(0x3a82ba, 0.5);
+      const glassCyan = glow(0x88dcf2);
+      const deckWhite = std(0xdce6f2, 0.55);
+
+      const keelPts = [[-5.2, -1.65], [1.4, -1.85], [4.0, -1.1], [5.4, 0], [4.0, 1.1], [1.4, 1.85], [-5.2, 1.65]];
+      const sheerY = (x) => (x > 0.8 ? 1.5 + (x - 0.8) * 0.08 : 1.32);
+      const railTop = (x) => sheerY(x) + 0.42;
+
+      // Lambung V putih melebar ke atas
+      g.add(boatHullPoly(keelPts, 0.0, sheerY, whiteHull, 1.24));
+      // Sabuk biru di bagian atas lambung
+      g.add(boatHullPoly(keelPts, sheerY, railTop, blueBand, 1.28));
+      g.add(boatDeckPoly(keelPts, 1.28, deckWhite, 1.2));
+
+      // Kabin putih miring dengan kaca panoramik cyan
+      addBox(g, 4.1, 1.45, 2.75, whiteHull, -0.5, 2.02, 0);
+      addBox(g, 4.4, 0.22, 3.05, roofBlue, -0.55, 2.86, 0);
+      addBox(g, 2.5, 0.22, 2.25, roofBlue, -0.8, 3.04, 0);
+      // Kaca depan & samping (menyala lembut di malam hari)
+      addBox(g, 0.14, 0.96, 2.45, glassCyan, 1.56, 2.2, 0, 0, 0, -0.2);
+      [-1, 1].forEach((side) => {
+        addBox(g, 3.3, 0.92, 0.12, glassCyan, -0.5, 2.2, side * 1.4);
+        // Tiang pembatas kaca putih
+        addBox(g, 0.18, 0.98, 0.16, whiteHull, 0.35, 2.2, side * 1.42);
+        addBox(g, 0.18, 0.98, 0.16, whiteHull, -1.2, 2.2, side * 1.42);
+      });
+
+      // Dua mesin tempel biru di buritan
+      [-0.78, 0.78].forEach((oz) => {
+        addBox(g, 0.95, 1.15, 0.62, blueBand, -5.55, 1.42, oz);
+        addBox(g, 0.55, 0.7, 0.42, blueBand, -5.65, 0.65, oz);
+      });
+
+      // Lampu navigasi kecil & jejak air (wake)
+      addBox(g, 0.22, 0.22, 0.22, bm.navWhite, -0.8, 3.32, 0);
+      addBox(g, 0.2, 0.2, 0.2, bm.navRed, 1.0, 2.1, -1.6);
+      addBox(g, 0.2, 0.2, 0.2, bm.navGreen, 1.0, 2.1, 1.6);
+      addBox(g, 9.5, 0.05, 3.8, bm.wake, -9.8, 0.06, 0);
+    }
+
+    g.scale.setScalar(s);
+    return g;
+  }
+
+  function buildBridgeMesh(e, b, hw) {
+    const bm = e.bridgeMats;
+    const grp = new T.Group();
+    const lenUnits = b.len * SEG;
+    const halfLen = lenUnits * 0.5;
+    const riverY = -CityGen.DECK_DROP - 0.7;
+    const sideX = hw + 1.05;
+
+    // Profil tanjakan/turunan tipis jembatan (selaras 100% dengan engine.js)
+    const slopeAt = (z) => {
+      if (!b.hasSlope || !b.slopeH) return 0;
+      const u = clamp((z + halfLen) / lenUnits, 0, 1);
+      return 0.5 * (1 - Math.cos(u * Math.PI * 2)) * b.slopeH;
+    };
+
+    // 1. Permukaan air sungai luas melintasi kiri-kanan jembatan (selalu datar di riverY)
+    const waterGeo = new T.PlaneGeometry(920, lenUnits + 8, 1, 1);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMesh = new T.Mesh(waterGeo, bm.water);
+    waterMesh.position.set(0, riverY, 0);
+    grp.add(waterMesh);
+
+    // 2. Tanggul / tebing sungai beton di bawah jalan pada kedua ujung jembatan (tanpa persegi panjang melintang di aspal)
+    [-halfLen - 2.2, halfLen + 2.2].forEach((zPos) => {
+      addBox(grp, 920, Math.abs(riverY) - 0.05, 4.5, bm.concrete, 0, (riverY - 0.05) * 0.5, zPos);
+    });
+
+    // 3. Dek bawah jembatan & pagar pengaman kiri-kanan mengikuti slopeAt(z)
+    const deckStep = Math.max(8, lenUnits / 36);
+    for (let z = -halfLen; z < halfLen - 0.05; z += deckStep) {
+      const z2 = Math.min(halfLen, z + deckStep);
+      const zm = (z + z2) * 0.5;
+      const segL = z2 - z;
+      const y1 = slopeAt(z);
+      const y2 = slopeAt(z2);
+      const ym = (y1 + y2) * 0.5;
+      const pitch = -Math.atan2(y2 - y1, segL);
+      const boxLen = Math.hypot(segL, y2 - y1) + 0.14;
+
+      addBox(grp, sideX * 2 + 1.2, 1.35, boxLen, bm.steelDark, 0, ym - 0.78, zm, pitch, 0, 0);
+      [-1, 1].forEach((s) => {
+        const px = s * (hw + 0.58);
+        addBox(grp, 0.36, 1.15, boxLen, bm.steel, px, ym + 0.58, zm, pitch, 0, 0);
+        addBox(grp, 0.24, 0.14, boxLen, bm.steelDark, px, ym + 1.22, zm, pitch, 0, 0);
+      });
+    }
+
+    // 4. Pilar beton penopang jembatan turun ke sungai (berhenti rapi di bawah dek, tidak menembus aspal)
+    const pierStep = Math.max(46, lenUnits / Math.max(3, Math.round(lenUnits / 68)));
+    for (let z = -halfLen + pierStep * 0.55; z < halfLen - pierStep * 0.4; z += pierStep) {
+      const dy = slopeAt(z);
+      const pierTop = dy - 1.40;
+      const pierBot = riverY - 0.6;
+      const pierH = Math.max(1.0, pierTop - pierBot);
+      const pierCenterY = (pierTop + pierBot) * 0.5;
+      [-1, 1].forEach((s) => {
+        addBox(grp, 1.8, pierH, 3.2, bm.concrete, s * (hw * 0.72), pierCenterY, z);
+      });
+      addBox(grp, hw * 1.9, 1.4, 2.2, bm.concrete, 0, dy - 2.1, z);
+    }
+
+    // 5. Struktur utama jembatan sesuai gaya (suspension / truss / arch / cable_stayed)
+    const beacons = [];
+    if (b.style === 'suspension') {
+      const tPos = [-lenUnits * 0.26, lenUnits * 0.26];
+      const towerH = 26;
+      tPos.forEach((tz) => {
+        const ty = slopeAt(tz) + towerH;
+        const totalH = ty - riverY;
+        [-1, 1].forEach((s) => {
+          addBox(grp, 1.5, totalH, 1.8, bm.steel, s * sideX, riverY + totalH * 0.5, tz);
+          const bLight = addBox(grp, 0.55, 0.55, 0.55, bm.beaconRed, s * sideX, ty + 0.5, tz);
+          beacons.push(bLight);
+        });
+        addBox(grp, sideX * 2 + 1.5, 1.4, 1.4, bm.steel, 0, ty - 2.2, tz);
+        addBox(grp, sideX * 2 + 1.5, 1.2, 1.2, bm.steel, 0, slopeAt(tz) + towerH * 0.56, tz);
+      });
+      const cableY = (z) => {
+        const az = Math.abs(z);
+        const topY = slopeAt(tPos[1]) + towerH - 0.6;
+        if (az <= tPos[1]) {
+          const u = az / tPos[1];
+          const midY = slopeAt(0) + 4.6;
+          return midY + (topY - midY) * u * u;
+        }
+        const u = Math.min(1, (az - tPos[1]) / (halfLen - tPos[1]));
+        return 1.2 + (topY - 1.2) * (1 - u) * (1 - u * 0.35);
+      };
+      const step = Math.max(10, lenUnits / 28);
+      [-1, 1].forEach((s) => {
+        const cx = s * sideX;
+        for (let z = -halfLen; z < halfLen - 0.1; z += step) {
+          const z2 = Math.min(halfLen, z + step);
+          addRod(grp, [cx, cableY(z), z], [cx, cableY(z2), z2], 0.22, bm.cable);
+          addRod(grp, [cx, cableY(z2), z2], [cx, slopeAt(z2) + 1.0, z2], 0.08, bm.cable);
+        }
+      });
+    } else if (b.style === 'truss') {
+      const h = 9.8;
+      const bay = 14;
+      const bays = Math.max(6, Math.round(lenUnits / bay));
+      const dz = lenUnits / bays;
+      for (let i = 0; i <= bays; i++) {
+        const z = -halfLen + i * dz;
+        const yB = slopeAt(z);
+        const yT = yB + h;
+        [-1, 1].forEach((s) => {
+          addRod(grp, [s * sideX, yB + 0.2, z], [s * sideX, yT, z], 0.26, bm.steel);
+        });
+        addRod(grp, [-sideX, yT, z], [sideX, yT, z], 0.24, bm.steel);
+        if (i < bays) {
+          const z2 = z + dz;
+          const yB2 = slopeAt(z2);
+          const yT2 = yB2 + h;
+          [-1, 1].forEach((s) => {
+            const x = s * sideX;
+            addRod(grp, [x, yT, z], [x, yT2, z2], 0.26, bm.steel);
+            addRod(grp, [x, yB + 0.5, z], [x, yT2, z2], 0.16, bm.steelDark);
+            addRod(grp, [x, yT, z], [x, yB2 + 0.5, z2], 0.16, bm.steelDark);
+          });
+          addRod(grp, [-sideX, yT, z], [sideX, yT2, z2], 0.14, bm.steelDark);
+          addRod(grp, [sideX, yT, z], [-sideX, yT2, z2], 0.14, bm.steelDark);
+        }
+      }
+      beacons.push(addBox(grp, 0.5, 0.5, 0.5, bm.beaconRed, -sideX, slopeAt(0) + h + 0.6, 0));
+      beacons.push(addBox(grp, 0.5, 0.5, 0.5, bm.beaconRed, sideX, slopeAt(0) + h + 0.6, 0));
+    } else if (b.style === 'arch') {
+      const archH = 22;
+      const segsN = 22;
+      const dz = lenUnits / segsN;
+      const archY = (z) => {
+        const u = z / halfLen;
+        return slopeAt(z) + Math.max(0.2, archH * (1 - u * u));
+      };
+      for (let i = 0; i < segsN; i++) {
+        const z1 = -halfLen + i * dz;
+        const z2 = z1 + dz;
+        const y1 = archY(z1);
+        const y2 = archY(z2);
+        const dy2 = slopeAt(z2);
+        [-1, 1].forEach((s) => {
+          addRod(grp, [s * sideX, y1, z1], [s * sideX, y2, z2], 0.42, bm.steel);
+          if (y2 - dy2 > 2.2) addRod(grp, [s * sideX, y2, z2], [s * sideX, dy2 + 0.6, z2], 0.1, bm.cable);
+        });
+        if (y2 - dy2 > 7.2) {
+          addRod(grp, [-sideX, y2, z2], [sideX, y2, z2], 0.22, bm.steelDark);
+        }
+      }
+      beacons.push(addBox(grp, 0.55, 0.55, 0.55, bm.beaconRed, 0, slopeAt(0) + archH + 0.6, 0));
+    } else {
+      // cable_stayed (Jembatan Kabel Pancang)
+      const pylons = lenUnits > 420 ? [-lenUnits * 0.22, lenUnits * 0.22] : [0];
+      const pyH = 30;
+      pylons.forEach((pz) => {
+        const baseDeckY = slopeAt(pz);
+        const topY = baseDeckY + pyH;
+        addRod(grp, [-sideX - 0.6, riverY, pz], [0, topY, pz], 0.72, bm.steel);
+        addRod(grp, [sideX + 0.6, riverY, pz], [0, topY, pz], 0.72, bm.steel);
+        addBox(grp, sideX * 1.4, 1.3, 1.2, bm.steel, 0, baseDeckY + pyH * 0.52, pz);
+        beacons.push(addBox(grp, 0.6, 0.6, 0.6, bm.beaconRed, 0, topY + 0.7, pz));
+        const reach = pylons.length > 1 ? lenUnits * 0.24 : halfLen * 0.88;
+        const fans = 7;
+        for (let k = 1; k <= fans; k++) {
+          const frac = k / fans;
+          const anchorY = baseDeckY + pyH * (0.58 + frac * 0.36);
+          const deckOff = frac * reach;
+          [-1, 1].forEach((dirZ) => {
+            const dz = pz + dirZ * deckOff;
+            if (dz < -halfLen + 4 || dz > halfLen - 4) return;
+            [-1, 1].forEach((s) => {
+              addRod(grp, [0, anchorY, pz], [s * sideX, slopeAt(dz) + 1.0, dz], 0.1, bm.cable);
+            });
+          });
+        }
+      });
+    }
+
+    // 6. Kapal-kapal penyeberang sungai (tetap di sungai masing-masing, tidak mengikuti gerak mobil)
+    const shipObjs = [];
+    (b.ships || []).forEach((s) => {
+      const mesh = buildShipMesh(e, s.type, s.scale);
+      const localZ = (s.laneFrac - 0.5) * (lenUnits * 0.88);
+      mesh.position.set(0, riverY + 0.05, localZ);
+      mesh.rotation.y = s.dir > 0 ? 0 : Math.PI;
+      grp.add(mesh);
+      shipObjs.push({ mesh, dir: s.dir, speed: s.speed, phase: s.phase, localZ, baseY: riverY + 0.05 });
+    });
+
+    grp.userData = { beacons, ships: shipObjs, riverY };
+    return grp;
+  }
+
+  function updateBridgeSystem(e, base, f, dt) {
+    if (!e.bridgeGroup || !e.city || !e.city.getBridgeByNum) return;
+    const hereIdx = base + f;
+    const num = Math.max(1, Math.round(hereIdx / e.city.BRIDGE_PERIOD));
+    const b = e.city.getBridgeByNum(num);
+    if (!b) return;
+    // Rentang tampil lega di depan maupun belakang agar jembatan tidak pernah hilang mendadak
+    const inRange = hereIdx >= b.start - 210 && hereIdx <= b.end + 190;
+    if (!inRange) {
+      if (e.activeBridgeObj) e.activeBridgeObj.visible = false;
+      return;
+    }
+    const key = e.worldKey + '_BRG_' + b.num;
+    if (e.activeBridgeKey !== key) {
+      if (e.activeBridgeObj) {
+        e.bridgeGroup.remove(e.activeBridgeObj);
+      }
+      e.activeBridgeObj = buildBridgeMesh(e, b, e.city.hw);
+      e.bridgeGroup.add(e.activeBridgeObj);
+      e.activeBridgeKey = key;
+      e.activeBridgeData = b;
+    }
+    const obj = e.activeBridgeObj;
+    obj.visible = true;
+
+    // Gunakan ekstrapolasi tanpa clamp agar jembatan, sungai & kapal tetap diam kokoh di koordinat dunia
+    const dCenter = (b.center - hereIdx) * SEG;
+    roadAtUnclamped(e, dCenter, f, 0, PT);
+    const bridgeBaseY = (b.baseY !== null && b.baseY !== undefined && e.worldY0 !== undefined)
+      ? (b.baseY - e.worldY0) * YS
+      : PT.y;
+    obj.position.set(PT.x, bridgeBaseY, PT.z);
+    obj.rotation.y = -PT.h;
+
+    if (e.bridgeMats && e.bridgeMats.water) {
+      e.bridgeMats.water.uniforms.uTime.value = e.timeSec;
+    }
+
+    const ud = obj.userData;
+    if (ud && ud.beacons) {
+      const pulse = (Math.sin(e.timeSec * 3.2) > 0.25);
+      for (let i = 0; i < ud.beacons.length; i++) ud.beacons[i].visible = pulse;
+    }
+    if (ud && ud.ships) {
+      const span = 520; // bentang -260 m .. +260 m di kiri & kanan jembatan
+      for (let i = 0; i < ud.ships.length; i++) {
+        const s = ud.ships[i];
+        const raw = ((e.timeSec * s.speed + s.phase) % span) - span * 0.5;
+        s.mesh.position.x = raw * s.dir;
+        s.mesh.position.y = s.baseY + Math.sin(e.timeSec * 1.6 + s.phase) * 0.14;
+        s.mesh.rotation.z = Math.sin(e.timeSec * 1.2 + s.phase) * 0.03;
+      }
+    }
+  }
+
 })();

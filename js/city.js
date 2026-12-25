@@ -28,7 +28,11 @@
     viaduct:    { cross: 0,   trees: ['treePine'], rowA: [24, 56], rowB: [38, 88] },
     industrial: { cross: 102, trees: ['treePine'], rowA: [10, 24], rowB: [18, 46] },
     void:       { cross: 0,   trees: ['treePine'], rowA: [0, 0], rowB: [0, 0] },
+    bridges:    { cross: 0,   trees: ['treePine'], rowA: [10, 24], rowB: [18, 46] },
   };
+  const BRIDGE_PERIOD = Math.round(1000 / 2.7); // 1 segmen = 2.7 m -> 556 segmen = 1.5 km
+  const BRIDGE_STYLES = ['suspension', 'truss', 'arch', 'cable_stayed'];
+  const BRIDGE_ZONES = ['industrial', 'suburb', 'void'];
 
   // Indeks papan nama pada atlas (lihat materials.js)
   const SIGNS = {
@@ -68,12 +72,87 @@
     const G = elevated ? -DECK_DROP : 0; // tinggi permukaan tanah
     const rngFor = (tag) => global.PRNG.createRng(key + '|' + tag);
 
+    // Cache info jembatan tiap 5 km (khusus distrik 'bridges' / 1000 Jembatan)
+    const bridgeCache = {};
+    const zoneCache = {};
+    function getBridgeByNum(num) {
+      if (num < 1) return null;
+      if (bridgeCache[num]) return bridgeCache[num];
+      const br = rngFor('BRG_' + num);
+      const center = num * BRIDGE_PERIOD;
+      const len = 110 + Math.floor(br() * 131); // 110..240 segmen (~297 m .. ~648 m)
+      const evenLen = len % 2 === 0 ? len : len + 1;
+      const start = center - Math.floor(evenLen / 2);
+      const end = start + evenLen;
+      const style = BRIDGE_STYLES[(num - 1 + Math.floor(br() * BRIDGE_STYLES.length)) % BRIDGE_STYLES.length];
+      // Buat daftar kapal penyeberang sungai yang bervariasi untuk jembatan ini
+      const shipTypes = ['trawler', 'cruiser'];
+      const shipCount = 6 + Math.floor(br() * 3); // 6..8 kapal per jembatan
+      const ships = [];
+      for (let i = 0; i < shipCount; i++) {
+        const type = shipTypes[(i + Math.floor(br() * 2)) % shipTypes.length];
+        const laneFrac = 0.1 + ((i + 0.5) / shipCount) * 0.8 + (br() - 0.5) * 0.06;
+        const dir = i % 2 === 0 ? 1 : -1;
+        const speedBase = type === 'cruiser' ? 7.2 : 4.4;
+        const speed = speedBase * (0.85 + br() * 0.35);
+        const phase = br() * 480;
+        const scale = 0.9 + br() * 0.38;
+        ships.push({ type, laneFrac: Math.max(0.08, Math.min(0.92, laneFrac)), dir, speed, phase, scale });
+      }
+            // Variasi jembatan: sebagian memiliki tanjakan & turunan tipis, sebagian datar
+      const hasSlope = br() < 0.62;
+      const slopeH = hasSlope ? (2.0 + br() * 2.2) : 0; // tinggi puncak tipis: 2.0 .. 4.2 m
+      return (bridgeCache[num] = { num, style, center, start, end, len: evenLen, hasSlope, slopeH, ships, baseY: null });
+    }
+    function getBridgeAt(idx) {
+      if (kind !== 'bridges') return null;
+      const num = Math.round(idx / BRIDGE_PERIOD);
+      if (num < 1) return null;
+      const b = getBridgeByNum(num);
+      return (b && idx >= b.start && idx <= b.end) ? b : null;
+    }
+    function getZoneAt(idx) {
+      if (kind !== 'bridges') return kind;
+      const block = Math.floor(Math.max(0, idx) / BRIDGE_PERIOD);
+      if (zoneCache[block] !== undefined) return zoneCache[block];
+      const zr = rngFor('ZONE_' + block);
+      // Pastikan variasi acak antara Sektor 04 ('industrial'), Pinggiran ('suburb'), & Kekosongan ('void')
+      let z = pick(zr, BRIDGE_ZONES);
+      if (block > 0 && zoneCache[block - 1] === z && zr() < 0.72) {
+        const others = BRIDGE_ZONES.filter((x) => x !== z);
+        z = pick(zr, others);
+      }
+      return (zoneCache[block] = z);
+    }
+
+    let localKind = kind;
+    let localCfg = cfg;
+
     function segmentProps(idx, curve) {
       const out = [];
       const add = (t, x, y, sx, sy, sz, r, d, z) =>
         out.push({ t, x, y: y || 0, z: z || 0, sx: sx || 1, sy: sy || 1, sz: sz || 1, r: r || 0, d: d || null });
       const r = rngFor('S' + idx);
-      if (kind === 'void') {
+
+      // Jembatan tiap 5 km pada distrik 1000 Jembatan
+      const bridge = getBridgeAt(idx);
+      if (bridge) {
+        for (let side = -1; side <= 1; side += 2) {
+          const face = side > 0 ? 0 : Math.PI;
+          const pos = idx - bridge.start;
+          if (pos % 8 === 0 || idx === bridge.end) {
+            add('lampTall', side * (hw + 1.0), 0, 1, 1, 1, face);
+            add('halo', side * (hw - 0.9), 7.6, 3.0, 2.2, 1, 0, [0.42, 0.78, 1.0, 0.62]);
+          }
+        }
+        return out;
+      }
+
+      // Zona sekitar acak di luar jembatan (Sektor 04, Pinggiran, atau Kekosongan)
+      localKind = kind === 'bridges' ? getZoneAt(idx) : kind;
+      localCfg = DISTRICTS[localKind] || cfg;
+
+      if (localKind === 'void') {
         for (let side = -1; side <= 1; side += 2) {
           if (idx % 3 === (side > 0 ? 0 : 1) && r() < 0.84) {
             const s = range(r, 0.9, 1.55);
@@ -88,14 +167,20 @@
         }
         return out;
       }
-      const xd = crossDistance(cfg, idx) * SEG; // jarak ke persimpangan (satuan dunia)
-      const clear = (m) => xd > m;
+      const xd = crossDistance(localCfg, idx) * SEG; // jarak ke persimpangan (satuan dunia)
+      let bridgeGap = Infinity;
+      if (kind === 'bridges') {
+        const nb = Math.round(idx / BRIDGE_PERIOD);
+        const nbInfo = nb >= 1 ? getBridgeByNum(nb) : null;
+        if (nbInfo) bridgeGap = Math.min(Math.abs(idx - nbInfo.start), Math.abs(idx - nbInfo.end)) * SEG;
+      }
+      const clear = (m) => xd > m && bridgeGap > m + 10;
 
       // ---------- Persimpangan ----------
       if (xd === 0) {
         for (let side = -1; side <= 1; side += 2) {
           add('xstreet', side * (hw + 36), 0, 72, 1, 11);
-          if (kind !== 'industrial') {
+          if (localKind !== 'industrial') {
             for (let k = 0; k < 2; k++) {
               if (r() < 0.75) {
                 add('car' + Math.floor(r() * 4), side * (hw + 7 + k * 6 + r()), 0.22, 1, 1, 1, side * Math.PI / 2,
@@ -104,10 +189,10 @@
             }
           }
           // Gedung penutup pandangan di ujung jalan samping (agar tak ada rongga)
-          if (kind === 'industrial') {
+          if (localKind === 'industrial') {
             plainFactory(out, rngFor('X' + idx + side), side, hw + 92, 26, 20, [10, 20]);
           } else {
-            tower(out, rngFor('X' + idx + side), side, hw + 92, 0, 26, cfg.rowB);
+            tower(out, rngFor('X' + idx + side), side, hw + 92, 0, 26, localCfg.rowB);
           }
         }
         const n = Math.floor((hw * 2 - 1) / 1.1);
@@ -117,7 +202,7 @@
           add('zebra', x, 0, 1, 1, 1, 0, null, 4.6);
         }
       }
-      if (cfg.cross && xd === 3 * SEG) {
+      if (localCfg.cross && xd === 3 * SEG) {
         for (let side = -1; side <= 1; side += 2) add('trafficLight', side * (hw + 0.85), 0.18, 1, 1, 1, side > 0 ? 0 : Math.PI);
       }
 
@@ -134,13 +219,13 @@
         if (idx % 2 === 0 && !elevated && clear(7)) add('railPost', side * (hw + 0.45), 0.18);
 
         if (!elevated) {
-          if (kind !== 'industrial') {
+          if (localKind !== 'industrial') {
             // Pohon & tanaman trotoar
             const phase = side > 0 ? 7 : 2;
             if (idx % 5 === phase % 5 && idx % 10 !== 0 && clear(8) && r() < 0.45 + loc.treeDensity * 0.6) {
               const s = range(r, 0.72, 1.18);
               add('treeBed', side * (hw + 1.9), 0.2, 1, 1, 1);
-              add(pick(r, cfg.trees), side * (hw + 1.9), 0.18, s, s * range(r, 0.85, 1.2), s, r() * 6.28);
+              add(pick(r, localCfg.trees), side * (hw + 1.9), 0.18, s, s * range(r, 0.85, 1.2), s, r() * 6.28);
             }
             if (idx % 4 === 1 && clear(7) && r() < 0.7) {
               const t = pick(r, ['planter', 'shrub', 'pot', 'planter']);
@@ -148,14 +233,14 @@
             }
           }
           // Perabot trotoar
-          if (idx % 7 === 3 && clear(9) && kind !== 'industrial') {
+          if (idx % 7 === 3 && clear(9) && localKind !== 'industrial') {
             const t = pick(r, ['bench', 'bin', 'hydrant', 'elecBox', 'vending', 'bikeRack', 'bin', 'bench']);
             add(t, side * (hw + (t === 'hydrant' ? 1.55 : 3.9)), 0.18, 1, 1, 1, face);
           }
-          if (idx % 9 === 5 && clear(9) && r() < 0.5 && kind !== 'industrial') add('bollard', side * (hw + 1.35), 0.18);
+          if (idx % 9 === 5 && clear(9) && r() < 0.5 && localKind !== 'industrial') add('bollard', side * (hw + 1.35), 0.18);
           if (idx % 16 === (side > 0 ? 6 : 14) && clear(8)) add('utilityPole', side * (hw + 4.85), 0.18, 1, 1, 1, face);
           // Kendaraan parkir
-          if (kind !== 'industrial' && idx % 3 === 0 && clear(10) && r() < (kind === 'suburb' ? 0.2 : 0.34)) {
+          if (localKind !== 'industrial' && idx % 3 === 0 && clear(10) && r() < (localKind === 'suburb' ? 0.2 : 0.34)) {
             add('car' + Math.floor(r() * 4), side * (hw + 6.6), 0.04, 1, 1, 1, side > 0 ? Math.PI : 0, pick(r, PAINT).concat(1));
           }
         }
@@ -211,11 +296,11 @@
           const len = (8 * SEG - 1.2) * squeeze(32);
           if (clear(len / 2 + 6)) {
             const br = rngFor('A' + side + idx);
-            if (kind === 'industrial') plainFactory(out, br, side, hw + 26, len, 13, cfg.rowA);
-            else tower(out, br, side, hw + 26, len, 13, cfg.rowA);
+            if (localKind === 'industrial') plainFactory(out, br, side, hw + 26, len, 13, localCfg.rowA);
+            else tower(out, br, side, hw + 26, len, 13, localCfg.rowA);
           }
           // Taman antargedung di pinggiran
-          if (kind === 'suburb' && clear(8)) {
+          if (localKind === 'suburb' && clear(8)) {
             add('treePine', side * (hw + 18.4), 0, 1.3, 1.5, 1.3, 0, null, 6);
             add('treePine', side * (hw + 34.5), 0, 1.6, 1.8, 1.6, 0, null, -5);
           }
@@ -224,8 +309,8 @@
           const len = (11 * SEG - 2) * squeeze(56);
           if (clear(len / 2 + 6)) {
             const br = rngFor('B' + side + idx);
-            if (kind === 'industrial') plainFactory(out, br, side, hw + 46, len, 18, cfg.rowB);
-            else tower(out, br, side, hw + 46, len, 18, cfg.rowB);
+            if (localKind === 'industrial') plainFactory(out, br, side, hw + 46, len, 18, localCfg.rowB);
+            else tower(out, br, side, hw + 46, len, 18, localCfg.rowB);
           }
         }
       }
@@ -339,9 +424,9 @@
       const front = hw + (elevated ? 4.2 : 8.3);
       const roll = r();
       let type;
-      if (kind === 'metro') type = pickW(roll, [['shop', 16], ['cafe', 12], ['resto', 12], ['market', 10], ['mall', 10], ['office', 16], ['apart', 16], ['park', 5], ['parking', 3]]);
-      else if (kind === 'suburb') type = pickW(roll, [['house', 46], ['cafe', 8], ['resto', 8], ['market', 9], ['shop', 8], ['park', 15], ['apart', 6]]);
-      else if (kind === 'industrial') type = 'warehouse';
+      if (localKind === 'metro') type = pickW(roll, [['shop', 16], ['cafe', 12], ['resto', 12], ['market', 10], ['mall', 10], ['office', 16], ['apart', 16], ['park', 5], ['parking', 3]]);
+      else if (localKind === 'suburb') type = pickW(roll, [['house', 46], ['cafe', 8], ['resto', 8], ['market', 9], ['shop', 8], ['park', 15], ['apart', 6]]);
+      else if (localKind === 'industrial') type = 'warehouse';
       else type = pickW(roll, [['shop', 16], ['resto', 12], ['market', 10], ['mall', 10], ['office', 22], ['apart', 24], ['park', 6]]);
 
       const seed = r();
@@ -421,7 +506,7 @@
           add('grass', cx - 0.5, G + 0.02, depth + 1, 1, len, null);
           for (let i = 0; i < 4; i++) {
             const s = range(r, 0.8, 1.35);
-            add(pick(r, cfg.trees), front + 1 + r() * (depth - 2), G, s, s, s, null, r() * 6, (i - 1.5) * len / 4.4);
+            add(pick(r, localCfg.trees), front + 1 + r() * (depth - 2), G, s, s, s, null, r() * 6, (i - 1.5) * len / 4.4);
           }
           add('bench', front + 0.3, G + 0.02, 1, 1, 1, null, face);
           add('parkLamp', front + 2.4, G, 1, 1, 1, null, face, len * 0.18);
@@ -479,7 +564,7 @@
       return pick(r, [[0.05, 0.45, 0.75], [0.08, 0.2, 0.55], [0.04, 0.5, 0.5], [0.5, 0.12, 0.3], [0.6, 0.68, 0.8]]).concat(1);
     }
 
-    return { segmentProps, hw, lanes: opts.roadLanes ? opts.roadLanes.lanes : 4, district: kind, elevated, ground: G };
+    return { segmentProps, getBridgeAt, getBridgeByNum, getZoneAt, BRIDGE_PERIOD, hw, lanes: opts.roadLanes ? opts.roadLanes.lanes : 4, district: kind, elevated, ground: G };
   }
 
   global.CityGen = { create, SEG, CURVE_K, DECK_DROP };

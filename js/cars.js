@@ -25,6 +25,8 @@
     policeRed: 0xff243c, policeBlue: 0x2494ff,
     headBlue: 0x245f9e, tailDim: 0x8c0a18, tailCore: 0xffa078,
     canvas: 0xd3d6d4, cladding: 0x2a2e34, amber: 0xe8861c,
+    // Non-emissive zones of the truck / bus front fascias.
+    lens: 0xaab1ba, lensLight: 0xd5dbe1, seam: 0x5c636d, marker: 0xd89420,
   };
   // Zones that glow on the merged (NPC / lite) meshes.
   const GLOW_ZONES = ['head', 'tail', 'headBlue', 'tailDim', 'tailCore', 'policeRed', 'policeBlue'];
@@ -1290,8 +1292,29 @@
         }
       },
       floor(rings) {
-        for (let i = 0; i + 1 < rings.length; i++) {
-          const a = pt(rings[i][0]), b = pt(rings[i + 1][0]);
+        const spans = [F.zf, F.zr].map((zc) => ({
+          a: zc - F.R * 1.25,
+          b: zc + F.R * 1.25,
+          x: Math.max(0.2, (F.c.track || 0.8) - F.c.tw / 2 - 0.18),
+        }));
+        const raw = rings.map((r) => pt(r[0]));
+        const pts = [];
+        raw.forEach((p, i) => {
+          if (i) {
+            const q = raw[i - 1];
+            spans.forEach((sp) => [sp.a, sp.b].forEach((z) => {
+              if (q[2] < z && p[2] > z) {
+                const e = lerp3(q, p, (z - q[2]) / (p[2] - q[2]));
+                const inner = [Math.min(e[0], sp.x), e[1], e[2]];
+                pts.push(...(z === sp.a ? [e, inner] : [inner, e]));
+              }
+            }));
+          }
+          const sp = spans.find((s) => p[2] > s.a && p[2] < s.b);
+          pts.push(sp ? [Math.min(p[0], sp.x), p[1], p[2]] : p);
+        });
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const a = pts[i], b = pts[i + 1];
           M.quad('trim', 'under', a, b, [0, b[1], b[2]], [0, a[1], a[2]], [0, -1, 0]);
         }
       },
@@ -1335,27 +1358,99 @@
     };
   }
 
-  // Cab-over face shared by the truck and the bus. n is the image column of the flat lower face.
-  function cabOverFace(K, n, x) {
-    // Dark wiper tray under the screen, parked wipers, and the grille with its bright bar.
-    K.face(['front'], [[-0.1, 512], [0.9 * x, 512], [0.92 * x, 543], [-0.1, 543]], 'black');
-    K.bar('black', [[0.1, 536, n - 4], [0.42, 520, n - 1], [0.72, 513, n + 2]], 0.022);
-    K.box('black', 0, 0.56, 578, 626, n - 3, n + 6);
-    K.box('rimDark', 0, 0.54, 596, 600, n - 5, n);
-    K.box('rimDark', 0, 0.52, 612, 616, n - 5, n);
-    K.box('chrome', 0, 0.5, 586, 592, n - 6, n);
-    K.box('chrome', 0, 0.055, 601, 610, n - 5, n);
-    // Two-tier headlamps in the corners.
-    K.box('rimDark', 0.6, x - 0.01, 577, 657, n - 2, n + 26);
-    K.box('head', 0.63, x - 0.06, 582, 618, n - 5, n);
-    K.box('chrome', 0.64, x - 0.03, 624, 651, n - 4, n);
-    K.box('amber', x - 0.012, x + 0.006, 588, 612, n + 4, n + 20);
-    // Bumper with fog lamps, air slots and number plate.
-    K.box('paint', 0, x - 0.07, 659, 712, n - 14, n + 30);
-    K.plate('paint', [[n + 2, 659], [n + 34, 659], [n + 34, 712], [n + 2, 712]], x - 0.1, x + 0.012);
-    K.box('black', 0.26, 0.58, 683, 702, n - 16, n - 10);
-    K.box('head', 0.7, x - 0.14, 682, 699, n - 16, n - 10);
-    K.box('chrome', 0, 0.22, 674, 704, n - 17, n - 12);
+  // ── cab-over front fascias (truck and bus each have their own) ──
+  // Every poly() is one flat polygon. Points are [x metres, image row, image column];
+  // on() drops [x, row] points onto the front surface, `lift` layers them forward.
+  function fasciaKit(K, M, surfX) {
+    const flip = (pts) => pts.map(([x, py, X]) => [-x, py, X]);
+    const poly = (zone, pts, out = [0, 0, -1]) => {
+      const v = pts.map(K.pt);
+      for (let i = 1; i + 1 < v.length; i++) M.tri(zone, 'fascia', v[0], v[i], v[i + 1], out);
+    };
+    return {
+      poly,
+      // One polygon on each side of the centre line.
+      pair(zone, pts, out = [0, 0, -1]) { poly(zone, pts, out); poly(zone, flip(pts), [-out[0], out[1], out[2]]); },
+      on: (list, lift = 0) => list.map(([x, py]) => [x, py, surfX(x, py) - lift * 2]),
+      // Full-width outline from its right half, listed from top to bottom.
+      sym: (half) => half.concat(half.filter((p) => p[0] !== 0).reverse().map(([x, py]) => [-x, py])),
+    };
+  }
+
+  // Lower bumper shell shared as a construction step only; every dimension is passed in.
+  function bumperShell(P, d) {
+    // Dark shadow gap, sloping from the body out to the bumper's top edge (k = half width of its flat centre).
+    if (d.k) P.poly('black', [[-d.k, d.gap, d.body], [d.k, d.gap, d.body], [d.k, d.top, d.front], [-d.k, d.top, d.front]]);
+    P.pair('black', [[d.k, d.gap, d.body], [d.x, d.gap, d.body], [d.x, d.top, d.side], [d.k, d.top, d.front]]);
+    P.poly('trim', [[-d.x, 712, d.side], [0, 712, d.front], [d.x, 712, d.side], [d.x, 712, 142], [-d.x, 712, 142]], [0, -1, 0]);
+    P.pair(d.sideZone, [[d.x, d.top, d.side], [d.x, 712, d.side], [d.x, 712, 142], [d.x, d.top, 142]], [1, 0, 0]);
+  }
+
+  function truckFascia(K, M) {
+    const P = fasciaKit(K, M, (x, py) => (py <= 533 ? 110 + (533 - py) * 0.48 : 108 + 2 * Math.min(1, Math.abs(x))));
+    const { on, sym } = P;
+    // Painted base: raked upper face, then the nose panel with a centre ridge.
+    P.poly('paint', on(sym([[0, 355], [0.8, 361], [0.93, 383], [1.01, 533]])));
+    P.pair('paint', on([[0, 533], [1.01, 533], [1.0, 578], [1.0, 630], [0.98, 662], [0, 662]]));
+    // Windscreen surround with chamfered lower corners, glass, two cowl vents.
+    P.poly('trim', on(sym([[0, 363], [0.76, 368], [0.815, 378], [0.935, 517], [0.755, 533], [0, 533]]), 1));
+    const truckGlass = on(sym([[0, 369], [0.785, 374], [0.905, 493]]), 2);
+    // Cut the windscreen opening out of paint and trim so the cab camera sees the road when glass is hidden.
+    M.paint(['fascia'], 'xy', truckGlass.map((p) => { const v = K.pt(p); return [v[0], v[1]]; }), null);
+    P.poly('glass', truckGlass);
+    P.pair('black', on([[0.05, 523], [0.63, 523], [0.61, 529], [0.05, 529]], 2));
+    // Panel gaps either side of the nose panel.
+    P.pair('seam', on([[0.744, 533], [0.756, 533], [0.708, 592], [0.696, 592]], 1));
+    // Headlamps: a grey housing outline with two stacked lenses. Its inner edge frames the grille.
+    P.pair('seam', on([[1.0, 573], [0.7, 592], [0.66, 600], [0.57, 651], [1.0, 651]], 1));
+    P.pair('head', on([[0.993, 578], [0.705, 596], [0.65, 613], [0.993, 608]], 2));
+    P.pair('head', on([[0.645, 617], [0.965, 615], [0.955, 648], [0.595, 648]], 2));
+    // Tapered grille and its bright centre bar.
+    P.poly('black', on(sym([[0.565, 594], [0.49, 636], [0.43, 642]]), 1));
+    P.poly('paint', on([[-0.495, 607], [0.495, 607], [0.47, 615], [0, 618], [-0.47, 615]], 3));
+    // Bumper: white centre, dark corners, two air slots with a clipped outer corner.
+    const d = { x: 1.018, gap: 651, top: 659, body: 109, front: 92, side: 101, k: 0.53, sideZone: 'cladding' };
+    const X = (x) => d.front + (d.side - d.front) * Math.max(0, Math.abs(x) - d.k) / (d.x - d.k);
+    const at3 = (list, lift = 0) => list.map(([x, py]) => [x, py, X(x) - lift * 1.5]);
+    bumperShell(P, d);
+    P.poly('paint', at3([[-0.59, 659], [0, 659], [0.59, 659], [0.53, 712], [0, 712], [-0.53, 712]]));
+    P.pair('cladding', at3([[0.59, 659], [1.018, 659], [1.018, 712], [0.53, 712]]));
+    P.pair('black', at3([[0.195, 674], [0.51, 674], [0.51, 686], [0.47, 696], [0.195, 696]], 1));
+  }
+
+  function busFascia(K, M) {
+    const P = fasciaKit(K, M, (x, py) => (py <= 532 ? 106 + (532 - py) * 0.375 : 104 + 2 * Math.min(1, Math.abs(x))));
+    const { on, sym } = P;
+    // Painted base: tall upper face including the header, then the nose panel.
+    P.poly('paint', on(sym([[0, 296], [0.83, 305], [0.94, 340], [1.02, 532]])));
+    P.pair('paint', on([[0, 532], [1.02, 532], [1.01, 575], [1.01, 630], [0.99, 662], [0, 662]]));
+    // Deep windscreen.
+    P.poly('trim', on(sym([[0, 328], [0.84, 337], [0.875, 348], [0.945, 516], [0.765, 532], [0, 532]]), 1));
+    const busGlass = on(sym([[0, 335], [0.835, 344], [0.915, 503]]), 2);
+    // Cut the windscreen opening out of paint and trim so the cab camera sees the road when glass is hidden.
+    M.paint(['fascia'], 'xy', busGlass.map((p) => { const v = K.pt(p); return [v[0], v[1]]; }), null);
+    P.poly('glass', busGlass);
+    // Amber roof markers (plain colour, no glow).
+    P.pair('marker', on([[0.69, 317], [0.775, 318], [0.77, 326], [0.685, 325]], 2));
+    // Raised roof cap: face, top and two sides.
+    P.poly('paint', [[-0.62, 300, 192], [-0.525, 280, 203], [0.525, 280, 203], [0.62, 300, 192]]);
+    P.poly('paint', [[-0.525, 280, 203], [0.525, 280, 203], [0.55, 297, 335], [-0.55, 297, 335]], [0, 1, 0]);
+    P.pair('paint', [[0.62, 300, 192], [0.525, 280, 203], [0.55, 297, 335]], [1, 0.3, 0]);
+    P.pair('seam', on([[0.764, 532], [0.776, 532], [0.728, 595], [0.716, 595]], 1));
+    // Headlamps.
+    P.pair('seam', on([[1.012, 577], [0.715, 596], [0.675, 604], [0.575, 654], [1.012, 654]], 1));
+    P.pair('head', on([[1.005, 582], [0.715, 600], [0.655, 618], [1.005, 612]], 2));
+    P.pair('head', on([[0.65, 621], [0.95, 619], [0.945, 651], [0.595, 651]], 2));
+    // Grille and bar.
+    P.poly('black', on(sym([[0.58, 598], [0.51, 639], [0.44, 645]]), 1));
+    P.poly('paint', on([[-0.51, 611], [0.51, 611], [0.485, 619], [0, 622], [-0.485, 619]], 3));
+    // All-white wrap-round bumper with two air slots.
+    const d = { x: 1.03, gap: 654, top: 662, body: 105, front: 86, side: 96, k: 0, sideZone: 'paint' };
+    const X = (x) => d.front + (d.side - d.front) * Math.max(0, Math.abs(x) - d.k) / (d.x - d.k);
+    const at3 = (list, lift = 0) => list.map(([x, py]) => [x, py, X(x) - lift * 1.5]);
+    bumperShell(P, d);
+    P.pair('paint', at3([[0, 662], [1.03, 662], [1.03, 700], [0.98, 712], [0, 712]]));
+    P.pair('black', at3([[0.21, 677], [0.525, 677], [0.525, 688], [0.485, 698], [0.21, 698]], 1));
   }
 
   // Door mirror on a tubular arm.
@@ -1368,17 +1463,14 @@
   function buildTruck(F, M, lod) {
     const K = kitFor(F, M), hi = lod === 'hi';
     // ── cab ──
-    const nose = K.ring(108, [[0.98, 662, 118], [1.0, 630, 110], [1.0, 578, 108], [1.01, 533, 112], [0.93, 383, 182], [0.8, 361, 200], [0, 355, 207]]);
+    const nose = K.ring(108, [[0.98, 662, 110], [1.0, 630, 110], [1.0, 578, 110], [1.01, 533, 110], [0.93, 383, 182], [0.8, 361, 193], [0, 355, 196]]);
     const mid = (X, o) => K.ring(X, [[1.0, 694], [1.03, 632], [1.045 + o, 574], [1.03, 533], [0.97, 385], [0.82, 355], [0, 346 - o * 80]]);
     const back = K.ring(418, [[0.97, 668, 396], [1.0, 632, 400], [1.01, 574, 418], [1.0, 533, 420], [0.95, 390, 418], [0.82, 366, 402], [0, 362, 398]]);
     const chin = K.ring(142, [[1.0, 694], [1.022, 632], [1.032, 577], [1.03, 533], [0.95, 384, 200], [0.81, 359, 215], [0, 350, 222]]);
     const rings = [nose, chin, mid(238, 0), mid(322, 0.014), mid(372, 0), back];
     K.loft(rings, 4);
-    K.cap(nose, 'front', -1);
     K.cap(back, 'rear', 1);
     K.floor(rings);
-    K.face(['front', 'top'], [[-0.1, 372], [0.88, 378], [0.95, 512], [-0.1, 512]], 'black');
-    K.face(['front', 'top'], [[-0.1, 382], [0.85, 387], [0.915, 501], [-0.1, 501]], 'glass');
     K.side(['side'], [[146, 540], [150, 500], [192, 390], [215, 384], [350, 384], [350, 472], [262, 528], [172, 542]], 'black');
     K.side(['side'], [[157, 532], [160, 500], [197, 399], [216, 394], [341, 394], [341, 466], [260, 518], [172, 533]], 'glass');
     K.side(['side'], [[398, 390], [416, 390], [416, 456], [398, 456]], 'black');
@@ -1387,7 +1479,6 @@
     K.arch(305, F.R * 1.18, 694, 0.52, 'trim', 0.07);
     K.box('black', 1.02, 1.075, 550, 573, 306, 355);
     K.box('trim', 0.72, 1.0, 694, 712, 140, 222);
-    cabOverFace(K, 108, 1.0);
     armMirror(K, 1.0);
 
     // ── chassis and underbody gear ──
@@ -1452,26 +1543,24 @@
     K.bar('trim', side, 0.01);
     if (hi) [520, 690, 860, 1020].forEach((X) => K.box('rimDark', 1.115, 1.15, 514, 526, X, X + 9));
     M.mirror();
+    truckFascia(K, M); // built after mirroring: it supplies both sides itself
   }
 
   function buildBus(F, M, lod) {
     const K = kitFor(F, M), hi = lod === 'hi';
-    const nose = K.ring(102, [[0.99, 662, 116], [1.01, 630, 106], [1.01, 575, 102], [1.02, 532, 108], [0.95, 363, 182], [0.8, 343, 201], [0, 336, 208]]);
+    const nose = K.ring(102, [[0.99, 662, 106], [1.01, 630, 106], [1.01, 575, 106], [1.02, 532, 106], [0.94, 340, 178], [0.83, 305, 191], [0, 296, 194.5]]);
     const sec = (X, bottom, eave, shoulder, top, o) => K.ring(X,
       [[1.02, bottom], [1.05, 632], [1.065 + o, 566], [1.05, 497], [0.985, eave + o * 260], [0.82 + o * 3.5, shoulder - o * 500], [0, top]]);
     const tail = K.ring(1125, [[1.0, 688, 1112], [1.02, 632, 1126], [1.03, 566, 1127], [1.02, 497, 1127], [0.95, 352, 1114], [0.81, 308, 1102], [0, 295, 1097]]);
-    const chin = K.ring(140, [[1.015, 694], [1.04, 632], [1.042, 576], [1.042, 532], [0.965, 363, 196], [0.81, 340, 216], [0, 331, 224]]);
+    const chin = K.ring(140, [[1.015, 694], [1.04, 632], [1.042, 576], [1.042, 532], [0.955, 344, 193], [0.84, 309, 207], [0, 299, 212]]);
     const rings = [nose, chin, sec(232, 694, 350, 318, 309, 0), sec(300, 694, 348, 303, 293, 0), sec(385, 712, 346, 294, 282, 0),
       sec(505, 712, 346, 294, 282, 0), sec(627, 712, 346, 294, 282, 0), sec(748, 712, 346, 294, 282, 0),
       sec(866, 712, 346, 294, 282, 0), sec(945, 708, 346, 294, 282, 0), sec(1075, 692, 348, 296, 284, 0), tail];
     K.loft(rings, 4);
-    K.cap(nose, 'front', -1);
     K.cap(tail, 'rear', 1);
     K.floor(rings);
 
-    // Windscreen and cab door.
-    K.face(['front', 'top'], [[-0.1, 354], [0.9, 360], [0.96, 512], [-0.1, 512]], 'black');
-    K.face(['front', 'top'], [[-0.1, 365], [0.87, 370], [0.925, 501], [-0.1, 501]], 'glass');
+    // Cab door.
     K.side(['side'], [[141, 526], [145, 482], [186, 372], [208, 364], [345, 364], [345, 462], [318, 485], [166, 530]], 'black');
     K.side(['side'], [[153, 516], [156, 484], [193, 381], [209, 375], [335, 375], [335, 455], [314, 473], [167, 519]], 'glass');
     if (hi) K.seam([[130, 575], [132, 356], [358, 352], [357, 600], [342, 660], [342, 694]]);
@@ -1489,7 +1578,6 @@
     K.box('black', 1.035, 1.095, 542, 565, 298, 346);
     K.box('trim', 0.74, 1.02, 694, 712, 130, 222);
     K.box('trim', 0.66, 1.0, 690, 746, 930, 944);
-    cabOverFace(K, 102, 1.01);
     armMirror(K, 1.01);
 
     // Rear window, hatch, plate recess with its handle bar, lamp stacks and bumper.
@@ -1506,6 +1594,7 @@
     K.box('paint', 0, 0.94, 644, 692, 1108, 1138);
     K.plate('paint', [[1082, 640], [1132, 644], [1132, 692], [1082, 692]], 0.9, 1.06);
     M.mirror();
+    busFascia(K, M);
   }
 
   function buildJeep(F, M, lod) {
@@ -1883,6 +1972,10 @@
       canvas: lambert(SURFACE_COLORS.canvas),
       cladding: lambert(SURFACE_COLORS.cladding),
       amber: lamp(SURFACE_COLORS.amber, 0x8a3f00, 0.6),
+      lens: lambert(SURFACE_COLORS.lens),
+      lensLight: lambert(SURFACE_COLORS.lensLight),
+      seam: lambert(SURFACE_COLORS.seam),
+      marker: lambert(SURFACE_COLORS.marker),
       policeRed: lamp(SURFACE_COLORS.policeRed, 0xff1430, 3.1),
       policeBlue: lamp(SURFACE_COLORS.policeBlue, 0x1c86ff, 3.1),
       edge: new T.LineBasicMaterial({ color: wireCol, transparent: true, opacity: 0.28 }),

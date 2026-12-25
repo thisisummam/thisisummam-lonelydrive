@@ -32,6 +32,14 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
 - **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
 
+## 4.17.0
+
+- **Perbaikan visual depan truk dan bus** — Memperbaiki visual depan truk dan bus (bagian headlights dan grill) agar tampak lebih cocok dengan truk dan bus di dunia nyata.
+
+- **Perbaikan trim kamera: kap pada truk dan bus** — Memperbaiki opsi kamera: kap pada truk dan bus agar pandangan pemain tidak terhalang kaca depan kendaraan.
+
+- **Menambah Lokasi "1000 Jembatan"** — Menambah opsi terbaru berupa lokasi "1000 Jembatan" pada pilihan lokasi distrik agar permainan lebih menarik dan tidak membosankan. Pemain akan melewati 1 jembatan setiap 1 kilometer.
+
 ## 4.16.0
 
 - **Melakukan Optimasi** — Mengurangi beban GPU dengan melakukan optimasi dengan cara mengurangi efek blur, memaksimalkan reusable content, menggunakan frame-rate adaptif, memperbarui DOM telemetri, dan membatasi agar resolusi maksimal hanya di 1080p saja.
@@ -125,8 +133,9 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 
 - **Pratinjau Playlist** — Menampilkan daftar lagu dalam playlist yang sedang diputar ketika kursor diarahkan ke panel notifikasi atau panel pemutar musik, sehingga pemain dapat melihat antrean lagu yang akan diputar.
 
-
 ## 4.4.0
+
+- **Mengubah tampilan dunia kembali menjadi warna yang bervariasi** — Perubahan pada color pallette keseluruhan world yang ditampilkan menjadi lebih colorful dan menarik dilihat dan tidak monoton.
 
 - **Penundaan Kemunculan Tombol Begin** — Mempertahankan teks "thisisummam Lonely Drive" agar tetap terlihat, sementara tombol Begin disembunyikan hingga seluruh aset dan elemen selesai dimuat. Setelah itu, tombol akan muncul dengan animasi halus dari bawah menuju tengah layar tanpa menampilkan layar pemuatan (loading screen).
 
@@ -135,3 +144,23 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **Kontrol Pemutar Musik** — Menampilkan tombol Previous, Play/Pause, dan Next di samping ikon musik setelah pemutaran dimulai untuk memudahkan pemain mengontrol musik.
 
 - **Notifikasi Musik yang Sedang Diputar** — Menampilkan notifikasi kecil bergaya hover di bawah kontrol musik yang berisi judul lagu, nama artis, dan gambar sampul album. Informasi tersebut akan diperbarui secara otomatis ketika lagu berganti.
+
+## 3.0.0
+
+- **Perbaikan Handling** — Handling kendaraan diperbaiki agar jadi lebih mulus dan realistis.
+
+- **Pengubahan seluruh color pallete menjadi neon biru elektrik** — Merubah seluruh warna pada objek di world menjadi biru elektrik dengan efek garis-garis neon, guna memperkuat branding "thisisummam" yang suka warna biru.
+
+## 2.0.0
+
+- **3D Visual** — Semua elemen sudah dikonversi jadi 3D.
+
+- **Handling kendaraan** — Handling kendaraan masih kurang akurat dan terlihat kurang realistis.
+
+## 1.0.0
+
+- **Visual semi-3D** — Visual yang ditampilkan masih 2D dengan sedikit efek jalan naik-turun yang memberi kesan 3D. semua aspek masih 2D.
+
+- **UI Minimalis visual** — Hanya menampilkan beberapa informasi pada UI seperti speedometer, total jarak tempuh yang telah dicapai, pengaturan, dan sedikit tombol.
+
+- **Jembatan penyeberangan orang yang mengganggu** — terdapat jembatan penyeberangan orang yang terbentang secara hotizontal di atas jalan, sehingga mengganggu pandangan pemain.

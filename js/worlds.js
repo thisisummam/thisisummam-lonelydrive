@@ -91,6 +91,23 @@
       sidewalkColor: '#040812',
       skylineHeight: 0.0,
     },
+    {
+      id: 'seribu_jembatan',
+      district: 'bridges',
+      name: '1000 JEMBATAN',
+      subtitle: 'Jembatan megah & sungai tiap 5 km',
+      buildingDensity: 0.62,
+      buildingMinH: 0.9,
+      buildingMaxH: 2.6,
+      treeDensity: 0.68,
+      hillAmp: 0.75,
+      curveAmp: 0.85,
+      horizonGlow: 'rgba(30, 118, 224, 0.28)',
+      asphaltDark: '#040914',
+      asphaltLight: '#060e1f',
+      sidewalkColor: '#050c1d',
+      skylineHeight: 0.24,
+    },
   ];
 
   const ROAD_STYLES = [
