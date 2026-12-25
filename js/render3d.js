@@ -489,12 +489,12 @@
     } else if (isBlackFog) {
       U.fogColor.value.set('#010103');
     } else {
-      U.fogColor.value.set(t.fogColor).multiplyScalar(isMidnight ? 0.65 : 1.0);
+      U.fogColor.value.set(t.fogColor).multiplyScalar(0.72 + w.overcast * 0.35);
     }
 
     U.fogDensity.value = 0.0068 * w.fogMult * (loc.district === 'industrial' ? 1.22 : 1);
-    U.glow.value = t.glowMult * (isBlackFog ? 0.85 : isWhiteFog ? 0.92 : 1.0);
-    U.ambient.value = t.ambient * (isBlackFog ? 0.78 : isWhiteFog ? 1.12 : 1.0);
+    U.glow.value = t.glowMult * (1 - w.overcast * 0.25);
+    U.ambient.value = t.ambient * (1 - w.overcast * 0.4);
     U.neon.value.set(c.wire);
     e.scene.fog.color.copy(U.fogColor.value);
     e.scene.fog.density = U.fogDensity.value;
@@ -502,35 +502,27 @@
     const s = e.sky.material.uniforms;
     s.top.value.set(t.skyTop); s.mid.value.set(t.skyMid); s.bot.value.set(t.skyBot);
     const rgba = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(loc.horizonGlow);
-    if (isMidnight) {
-      // Langit benar-benar hitam pekat tanpa pendaran biru di cakrawala
-      s.glow.value.setRGB(0, 0, 0);
-      s.glowA.value = 0.0;
-    } else {
-      // Fajar neon: siluet langit memancarkan biru neon gelap yang kontras
-      s.glow.value.set('#0f6bff');
-      s.glowA.value = Math.max(0.55, +rgba[4] * t.glowMult) * (isBlackFog ? 0.45 : isWhiteFog ? 0.55 : 1.0);
-    }
+    s.glow.value.setRGB(rgba[1] / 255, rgba[2] / 255, rgba[3] / 255, T.SRGBColorSpace);
+    s.glowA.value = +rgba[4] * t.glowMult * (isBlackFog || isWhiteFog ? 0.35 : (1 - w.overcast));
     e.gl.setClearColor(isWhiteFog ? U.fogColor.value : (isBlackFog ? '#000000' : t.skyMid));
-    e.stars.material.opacity = t.stars * (isBlackFog || isWhiteFog ? 0.0 : 1.0);
+    e.stars.material.opacity = t.stars * Math.max(0, 1 - w.overcast * 6);
 
-    // Sesuaikan warna & intensitas lampu hemisfer dan bulan sesuai nuansa malam
+    // Sesuaikan warna & intensitas lampu hemisfer dan bulan sesuai nuansa malam (nilai awal repo)
     if (isDawn) {
-      e.hemi.color.set(isWhiteFog ? 0xcfe2ff : 0x3b8dff);
-      e.hemi.groundColor.set(isWhiteFog ? 0x62738a : 0x0c2454);
-      e.sun.color.set(isWhiteFog ? 0xeef5ff : 0x7ab8ff);
-      U.lampColor.value.set(0x9cd2ff);
+      e.hemi.color.set(isWhiteFog ? 0xcfe2ff : 0x86bcff);
+      e.hemi.groundColor.set(isWhiteFog ? 0x62738a : 0x193159);
+      e.sun.color.set(isWhiteFog ? 0xeef5ff : 0xdcebff);
+      U.lampColor.value.set(0xa4d6ff);
     } else {
-      // Tengah malam: sangat gelap & kontras tinggi
-      e.hemi.color.set(isWhiteFog ? 0xbecad8 : 0x263244);
-      e.hemi.groundColor.set(isWhiteFog ? 0x4b5563 : 0x050608);
-      e.sun.color.set(isWhiteFog ? 0xdbe4ef : 0x5c6b80);
-      U.lampColor.value.set(0xaad6ff);
+      e.hemi.color.set(isWhiteFog ? 0xbecad8 : 0x6ca4f0);
+      e.hemi.groundColor.set(isWhiteFog ? 0x4b5563 : 0x10223e);
+      e.sun.color.set(isWhiteFog ? 0xdbe4ef : 0xc8e1ff);
+      U.lampColor.value.set(0xa2d4ff);
     }
     e.hemi.intensity = (isWhiteFog ? 0.55 : 0.35) * U.ambient.value;
     U.hemiTop.value.copy(e.hemi.color).multiplyScalar(0.28 * U.ambient.value);
     U.hemiBot.value.copy(e.hemi.groundColor).multiplyScalar(0.7 * U.ambient.value);
-    U.sunColor.value.copy(e.sun.color).multiplyScalar((isMidnight && !isWhiteFog ? 0.14 : 0.68) * U.ambient.value);
+    U.sunColor.value.copy(e.sun.color).multiplyScalar(0.68 * U.ambient.value);
     U.sunDir.value.set(-0.35, 0.72, 0.58).normalize();
     U.lampOn.value = t.lampsOn === false ? 0 : 1;
     if (e.streetLights) e.streetLights.forEach((pl) => { pl.color.copy(U.lampColor.value); });
@@ -546,7 +538,7 @@
       e.roadMats.walk.roughness = 0.78 - wet * 0.28;
       e.roadMats.walk.envMapIntensity = 0.04 + wet * 0.08;
     }
-    e.gl.toneMappingExposure = isDawn ? 1.32 : (isWhiteFog ? 1.24 : 1.12);
+    e.gl.toneMappingExposure = isDawn ? 1.28 : 1.24;
     e.pools.wet.mesh.material.uniforms.uOpacity.value = 0.12 + wet * 0.6;
     e.pools.pool.mesh.material.uniforms.uOpacity.value = 0.6 + wet * 0.25;
     e.rainMesh.visible = false;
