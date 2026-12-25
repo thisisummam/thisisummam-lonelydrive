@@ -113,7 +113,7 @@ input:focus-visible {
 }
 
 body.splash-active #gameCanvas {
-  filter: blur(14px) brightness(0.76);
+  filter: blur(8px) brightness(0.76);
   transform: scale(1.045);
 }
 
@@ -308,8 +308,8 @@ body.splash-active .touch-controls {
   border: 1.5px solid var(--panel-border);
   background: var(--hud-glass);
   box-shadow: var(--shadow-card);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .hud-card-right {
@@ -733,8 +733,8 @@ body.splash-active .touch-controls {
   background: var(--panel-glass);
   padding: 24px 24px 22px;
   box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   animation: fadeIn 240ms ease;
   scrollbar-width: thin;
   scrollbar-color: var(--panel-border) transparent;
@@ -1718,8 +1718,8 @@ body.zen-hidden .music-dock {
   box-shadow:
     0 0 0 1px rgba(90, 150, 255, 0.25),
     0 0 16px rgba(40, 110, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   animation: fadeIn 220ms ease;
 }
 
@@ -1775,8 +1775,8 @@ body.zen-hidden .music-dock {
   box-shadow:
     0 0 0 1px rgba(90, 150, 255, 0.24),
     0 0 16px rgba(40, 110, 255, 0.48);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   transition:
     border-color 180ms ease,
     background 180ms ease,
@@ -1811,8 +1811,8 @@ body.zen-hidden .music-dock {
     0 0 0 1px rgba(110, 160, 255, 0.26),
     0 0 16px rgba(40, 120, 255, 0.36),
     0 10px 24px rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   animation: fadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1912,8 +1912,8 @@ body.zen-hidden .music-dock {
   border: 1.5px solid var(--panel-border);
   background: rgba(4, 10, 22, 0.94);
   box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   animation: fadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -2162,8 +2162,8 @@ body.zen-hidden .music-dock {
   border: 1.5px solid transparent;
   background: rgba(4, 11, 24, 0.92);
   box-shadow: none;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
   transition:
     max-height 280ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 220ms ease,
@@ -2395,8 +2395,8 @@ body.zen-hidden .music-dock {
   box-shadow:
     0 0 0 1px rgba(90, 150, 255, 0.24),
     0 0 16px rgba(40, 110, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   transition:
     border-color 180ms ease,
     background 180ms ease,
@@ -2441,8 +2441,8 @@ body.zen-hidden .music-dock {
     0 0 0 1px rgba(110, 160, 255, 0.24),
     0 0 16px rgba(40, 120, 255, 0.36),
     0 10px 24px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
   animation: volSlideLeft 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -2573,8 +2573,8 @@ body.zen-hidden .music-dock {
   place-items: center;
   padding: 20px;
   background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   animation: fadeIn 180ms ease;
 }
 
@@ -2748,4 +2748,17 @@ body.zen-hidden .music-dock {
   .spectrum-cell {
     aspect-ratio: 1 / 1;
   }
+}
+
+
+/* --- GPU Compositing Optimization (1080p 60fps) --- */
+#gameCanvas {
+  transform: translateZ(0);
+  will-change: transform;
+  contain: strict;
+}
+.hud-top,
+.music-dock {
+  transform: translateZ(0);
+  contain: layout style;
 }

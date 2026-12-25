@@ -153,7 +153,7 @@
         alpha: true,
         antialias: true,
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.outputColorSpace = T.SRGBColorSpace;
       renderer.toneMapping = T.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
@@ -506,13 +506,22 @@
   }
 
   const engine = new window.ZenEngine(canvas, audio, {
-    onTelemetry: function (data) {
-      el.speedDisplay.textContent = data.kmh.toFixed(1);
-      el.distDisplay.textContent = data.sessionKm.toFixed(1);
-      el.totalKmDisplay.textContent = data.totalKm.toFixed(1) + ' km';
-      if (el.hudTotalKm) el.hudTotalKm.textContent = data.totalKm.toFixed(1);
-      drawRouteRadar(data.preview, data.playerX);
-    },
+    onTelemetry: (function () {
+      let lastSpd = '', lastDist = '', lastTotal = '';
+      return function (data) {
+        const spdStr = data.kmh.toFixed(1);
+        const distStr = data.sessionKm.toFixed(1);
+        const totalStr = data.totalKm.toFixed(1);
+        if (spdStr !== lastSpd) { lastSpd = spdStr; el.speedDisplay.textContent = spdStr; }
+        if (distStr !== lastDist) { lastDist = distStr; el.distDisplay.textContent = distStr; }
+        if (totalStr !== lastTotal) {
+          lastTotal = totalStr;
+          el.totalKmDisplay.textContent = totalStr + ' km';
+          if (el.hudTotalKm) el.hudTotalKm.textContent = totalStr;
+        }
+        drawRouteRadar(data.preview, data.playerX);
+      };
+    })(),
   });
 
   function savePreferences() {

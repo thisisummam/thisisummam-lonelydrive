@@ -850,7 +850,7 @@
     if (!this.gl) init(this);
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.width = w; this.height = h;
-    this.maxRatio = Math.min(devicePixelRatio || 1, w < 800 ? 1.25 : 1.5);
+    this.maxRatio = Math.min(devicePixelRatio || 1, w < 800 ? 1.15 : (w >= 1600 ? 1.0 : 1.25));
     this.ratio = this.maxRatio;
     this.gl.setPixelRatio(this.ratio); this.gl.setSize(w, h, false);
     this.baseFov = w < h ? 76 : 57;
@@ -858,6 +858,8 @@
   };
 
   const PT = {}, PT2 = {}, V1 = new T.Vector3(), V2 = new T.Vector3();
+  const NPC_TYPES = ['coupe', 'sport', 'tourer', 'pickup', 'truck', 'bus', 'jeep'];
+  const EMPTY_AUDIO_LIST = [];
 
   P.render = function () {
     const e = this, st = e.settings, cam = e.cam, pools = e.pools;
@@ -867,13 +869,13 @@
     e.slow = dt > 0.019 ? e.slow + 1 : Math.max(0, e.slow - 1);
     e.fast = dt < 0.0175 ? e.fast + 1 : 0;
     const setRatio = (v) => { e.ratio = v; e.gl.setPixelRatio(v); };
-    if (e.slow > 45) {
+    if (e.slow > 28) {
       if (e.ratio > 1) setRatio(Math.max(1, e.ratio - 0.25));
       else if (e.shadowScale === 1) setShadowScale(e, 0.5);
       else if (e.ratio > 0.75) setRatio(0.75);
       else if (e.lod > 0.6) e.lod -= 0.2;
       e.slow = 0;
-    } else if (e.fast > 600) {
+    } else if (e.fast > 360) {
       if (e.lod < 1) e.lod = Math.min(1, e.lod + 0.2);
       else if (e.ratio < Math.min(1, e.maxRatio)) setRatio(Math.min(1, e.maxRatio));
       else if (e.shadowScale < 1) setShadowScale(e, 1);
@@ -1063,37 +1065,62 @@
       }
     }
 
-    // suara mobil NPC (urutan tipe sama dengan MODEL_IDS)
+    // suara mobil NPC (reusable buffer tanpa alokasi array/object tiap frame)
     const npcAudio = window.ZenAudio && window.ZenAudio.instance;
     if (npcAudio && npcAudio.updateTraffic) {
-      const types = ['coupe', 'sport', 'tourer', 'pickup', 'truck', 'bus', 'jeep'];
-      const myV = e.speed * SEG / 200, maxV = e.maxSpeedBase * SEG / 200;
-      npcAudio.updateTraffic(e.paused ? [] : e.traffic.map((t) => ({
-        car: t, type: types[t.model], dx: (t.off - e.playerX) * hw, dz: t.s - here,
-        speed: t.speed / maxV, closing: t.dir * t.speed - myV,
-      })), e.lookFront);
+      if (e.paused || !e.traffic.length) {
+        npcAudio.updateTraffic(EMPTY_AUDIO_LIST, e.lookFront);
+      } else {
+        const myV = e.speed * SEG / 200, maxV = e.maxSpeedBase * SEG / 200;
+        const list = e._npcAudioList || (e._npcAudioList = []);
+        const tLen = e.traffic.length;
+        list.length = tLen;
+        for (let i = 0; i < tLen; i++) {
+          const t = e.traffic[i];
+          let item = list[i];
+          if (!item) item = list[i] = { car: null, type: 'coupe', dx: 0, dz: 0, speed: 0, closing: 0 };
+          item.car = t;
+          item.type = NPC_TYPES[t.model] || 'coupe';
+          item.dx = (t.off - e.playerX) * hw;
+          item.dz = t.s - here;
+          item.speed = t.speed / maxV;
+          item.closing = t.dir * t.speed - myV;
+        }
+        npcAudio.updateTraffic(list, e.lookFront);
+      }
     }
     for (const k in pools) {
       const p = pools[k];
+      const hasData = p.n > 0;
       p.mesh.count = k.startsWith('npc') ? p.n : p.near;
-      p.mesh.visible = p.n > 0;
-      p.mesh.instanceMatrix.needsUpdate = true;
-      p.data.needsUpdate = true;
+      p.mesh.visible = hasData;
+      if (hasData || p._hadData) {
+        p.mesh.instanceMatrix.needsUpdate = true;
+        p.data.needsUpdate = true;
+        p._hadData = hasData;
+      }
     }
 
-    /* skyline jauh ikut berputar sesuai arah jalan */
+    /* skyline jauh ikut berputar sesuai arah jalan (skip upload jika tidak berubah) */
     const W = e.worldHeading;
-    if (e.farMesh.visible && e.farList.length > 0) {
+    const farY = e.farGround.position.y - 2;
+    if (e.farMesh.visible && e.farList.length > 0 && (e._lastFarHeading !== W || e._lastFarY !== farY || e._lastFarCount !== e.farList.length)) {
       const fm = e.farMesh.instanceMatrix.array, fd = e.farData.array;
-      e.farList.forEach((b, i) => {
-      const a = b.bearing - W, o = i * 16, c = Math.cos(-a), n = Math.sin(-a);
-      fm[o] = c * b.w; fm[o + 1] = 0; fm[o + 2] = -n * b.w; fm[o + 3] = 0;
-      fm[o + 4] = 0; fm[o + 5] = b.h; fm[o + 6] = 0; fm[o + 7] = 0;
-      fm[o + 8] = n * b.w; fm[o + 9] = 0; fm[o + 10] = c * b.w; fm[o + 11] = 0;
-      fm[o + 12] = Math.sin(a) * b.radius; fm[o + 13] = e.farGround.position.y - 2; fm[o + 14] = -Math.cos(a) * b.radius; fm[o + 15] = 1;
-        fd.set(b.d, i * 4);
-      });
-      e.farMesh.instanceMatrix.needsUpdate = true; e.farData.needsUpdate = true;
+      const needData = e._lastFarCount !== e.farList.length;
+      for (let i = 0; i < e.farList.length; i++) {
+        const b = e.farList[i];
+        const a = b.bearing - W, o = i * 16, c = Math.cos(-a), n = Math.sin(-a);
+        fm[o] = c * b.w; fm[o + 1] = 0; fm[o + 2] = -n * b.w; fm[o + 3] = 0;
+        fm[o + 4] = 0; fm[o + 5] = b.h; fm[o + 6] = 0; fm[o + 7] = 0;
+        fm[o + 8] = n * b.w; fm[o + 9] = 0; fm[o + 10] = c * b.w; fm[o + 11] = 0;
+        fm[o + 12] = Math.sin(a) * b.radius; fm[o + 13] = farY; fm[o + 14] = -Math.cos(a) * b.radius; fm[o + 15] = 1;
+        if (needData) fd.set(b.d, i * 4);
+      }
+      e.farMesh.instanceMatrix.needsUpdate = true;
+      if (needData) e.farData.needsUpdate = true;
+      e._lastFarHeading = W;
+      e._lastFarY = farY;
+      e._lastFarCount = e.farList.length;
     }
     e.stars.rotation.y = W;
 

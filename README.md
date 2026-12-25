@@ -32,6 +32,10 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
 - **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
 
+## 4.16.0
+
+- **Melakukan Optimasi** — Mengurangi beban GPU dengan melakukan optimasi dengan cara mengurangi efek blur, memaksimalkan reusable content, menggunakan frame-rate adaptif, memperbarui DOM telemetri, dan membatasi agar resolusi maksimal hanya di 1080p saja.
+
 ## 4.15.0
 
 - **Penambahan 3 kendaraan baru** — Menambahkan 3 pilihan kendaraan baru, yaitu Truk Kargo, Bus Angkutan, dan Jeep Offroad.
