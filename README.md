@@ -32,6 +32,10 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
 - **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
 
+## 4.19.0
+
+- **Memperbaiki penyok pada Coupe, Interceptor, dan Tourer** — Melakukan perbaikan penyok pada Coupe, Interceptor, dan Tourer. Tepatnya di bagian atas headlights di kap depan.
+
 ## 4.18.0
 
 - **Menampilkan bar volume secara otomatis** — Bar pengaturan volume kini akan langsung muncul ketika kursor diarahkan ke tombol volume tanpa perlu mengekliknya terlebih dahulu.

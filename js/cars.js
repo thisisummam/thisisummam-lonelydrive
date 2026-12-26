@@ -524,6 +524,50 @@
     return { xs, secs, front, rear };
   }
 
+  // Hood refinement for the sedan face (coupe, tourer, interceptor). Only existing vertices move.
+  // It runs after the lamps and grille are built on the original nose, so those stay exactly in place,
+  // and before mirroring, so both halves match.
+  const HOOD_EDGE_BACK = 0.45; // how far the first outer-edge point slides toward the next one (0..1)
+  const HOOD_CROWN = 0.016; // metres the first hood row sits above a straight line from nose to second row
+
+  function smoothSedanHood(F, M, shell) {
+    const lip = shell.front[4];
+    const first = deckRow(F, shell.secs[0], shell.xs[0]), next = deckRow(F, shell.secs[1], shell.xs[1]);
+    // Height at depth z on the straight line from a to b.
+    const lineY = (a, b, z) => lerp(a[1], b[1], (z - a[2]) / (b[2] - a[2]));
+
+    // Outer edge: the old point stood high just behind the nose corner and formed a peak over the lamp.
+    const edge = lerp3(first[0], next[0], HOOD_EDGE_BACK);
+    edge[1] = lineY(lip[2], next[0], edge[2]) + HOOD_CROWN / 4;
+    // The old edge point, plus the small panel below it (lip corner, shoulder crease, edge point).
+    // Points that the lamp cut left on that panel's sides follow the edge in proportion.
+    const E = first[0], K = lip[2], S = shell.secs[0][3];
+    const n = cross(sub(K, E), sub(S, E)), nn = dot(n, n), shift = sub(edge, E);
+    const edgeWeight = (p) => {
+      const d = sub(p, E);
+      if (Math.abs(dot(d, n)) / Math.sqrt(nn) > 1e-6) return 0;
+      const k = dot(cross(d, sub(S, E)), n) / nn, m = dot(cross(sub(K, E), d), n) / nn;
+      return k >= -1e-6 && m >= -1e-6 && k + m <= 1 + 1e-6 ? 1 - k - m : 0;
+    };
+    const moves = [];
+    // Inner and centre points: ease down so the nose rolls into the hood in even steps.
+    [1, 2].forEach((k) => {
+      const p = first[k];
+      moves.push([p, [p[0], lineY(lip[2 - k], next[k], p[2]) + HOOD_CROWN, p[2]]]);
+    });
+
+    const same = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-9;
+    M.t.forEach((t) => {
+      if (t.zone !== 'paint') return;
+      t.v = t.v.map((v) => {
+        const move = moves.find((m) => same(m[0], v));
+        if (move) return move[1];
+        const w = edgeWeight(v);
+        return w > 1e-6 ? [0, 1, 2].map((i) => v[i] + shift[i] * w) : v;
+      });
+    });
+  }
+
   // ───────────────────────────── greenhouse (+X half) ─────────────────────────────
   function buildCabin(F, M, shell) {
     const c = F.c, cab = c.cab, a = cab[0][0], e = cab[cab.length - 1][0];
@@ -1775,6 +1819,7 @@
     wheelArches(F, M);
     underside(F, M, shell);
     endDetails(id, F, M, shell, lod);
+    if (F.c.face === 'sedan') smoothSedanHood(F, M, shell);
     roofExtras(id, F, M, cabRows);
     if (id === 'sport') pushBar(F, M);
     M.mirror();
