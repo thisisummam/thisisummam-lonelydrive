@@ -2,6 +2,12 @@
 
 ## Lonely Drive
 
+**Download di sini**
+
+<a href="https://github.com/thisisummam/thisisummam-lonelydrive/releases/download/v1.0.0/LonelyDrive-Setup-1.0.0.exe">
+  <img src="https://img.shields.io/badge/Download%20for-Windows-0078D4?logo=windows&logoColor=white&style=for-the-badge" alt="Download for Windows">
+</a>
+
 <img src="assets/preview (1).avif" alt="Preview" width="100%" />
 <img src="assets/preview (2).avif" alt="Preview" width="100%" />
 <img src="assets/preview (3).avif" alt="Preview" width="100%" />
@@ -31,6 +37,10 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **Kontrol Lengkap & Mode Sentuh:** Mendukung keyboard (`W`/`A`/`S`/`D` atau panah untuk kemudi, `Space` rem, `F` autodrive, `C` ganti kamera, `L` lampu depan, `M` suara, `H` klakson, `Z` mode zen, `R` reset posisi, `Esc` pengaturan) serta tombol sentuh di layar untuk perangkat HP/tablet.
 - **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
 - **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
+
+## 5.0.1 (OFFICIALLY DISCONTINUED)
+
+- **Menambahkan tombol download** — Menambahkan tombol download pada tampilan website (tampilan awal, di bawah tombol MULAI, dan di kiri atas) agar player bisa langsung download tanpa perlu membuka laman Github Release.
 
 ## 5.0.0 (FINAL DEVELOPMENT + EXE VERSION CREATED)
 

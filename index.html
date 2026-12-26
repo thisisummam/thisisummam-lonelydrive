@@ -33,6 +33,22 @@
       <span class="brand-main">thisisummam</span>
       <span class="brand-sub">Lonely Drive</span>
     </div>
+    <a
+      class="hud-download-btn"
+      id="btnHudDownload"
+      href="https://github.com/thisisummam/thisisummam-lonelydrive/releases/download/v1.0.0/LonelyDrive-Setup-1.0.0.exe"
+      target="_blank"
+      rel="noopener noreferrer"
+      download="LonelyDrive-Setup-1.0.0.exe"
+      title="Download Lonely Drive (.exe)"
+      aria-label="Download Lonely Drive untuk Windows"
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+    </a>
   </header>
 
   <!-- Tombol & Mini Player YouTube Music (Kanan Atas) -->
@@ -180,9 +196,27 @@
     <div id="ytmPlayerHost"></div>
   </div>
 
-  <!-- Layer Splash Awal (hanya tombol mulai di bawah teks branding) -->
+  <!-- Layer Splash Awal (tombol mulai + tombol download di bawahnya) -->
   <div class="splash-overlay" id="splashOverlay">
-    <button class="splash-start-btn" id="btnSplashStart" type="button">MULAI</button>
+    <div class="splash-actions">
+      <button class="splash-start-btn" id="btnSplashStart" type="button">MULAI</button>
+      <a
+        class="splash-download-btn"
+        id="btnSplashDownload"
+        href="https://github.com/thisisummam/thisisummam-lonelydrive/releases/download/v1.0.0/LonelyDrive-Setup-1.0.0.exe"
+        target="_blank"
+        rel="noopener noreferrer"
+        download="LonelyDrive-Setup-1.0.0.exe"
+        aria-label="Download Lonely Drive untuk Windows"
+      >
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>DOWNLOAD FOR WINDOWS</span>
+      </a>
+    </div>
   </div>
 
   <!-- HUD Bawah -->

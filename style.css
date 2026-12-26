@@ -126,6 +126,9 @@ body.splash-active #gameCanvas {
   position: fixed;
   top: 20px;
   left: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   transform: translate(0, 0) scale(1);
   transform-origin: left top;
   z-index: 45;
@@ -153,19 +156,85 @@ body.splash-active .hud-top .brand-title-wrap {
   transition: align-items 0.4s ease;
 }
 
-/* --- Splash Overlay (Tombol Mulai) --- */
+/* --- Ikon Download Kiri Atas (Muncul Setelah Klik Mulai) --- */
+.hud-download-btn {
+  width: 36px;
+  height: 36px;
+  margin-top: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--dl-border);
+  background: linear-gradient(180deg, rgba(7, 19, 38, 0.88) 0%, rgba(4, 11, 22, 0.9) 100%);
+  color: var(--dl-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition:
+    opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.45s,
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.45s,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    background 180ms ease;
+}
+
+.hud-download-btn:hover {
+  color: #ffffff;
+  border-color: var(--active-ring);
+  background: linear-gradient(180deg, var(--btn-top) 0%, var(--btn-bot) 100%);
+  box-shadow:
+    0 0 0 1px rgba(120, 170, 255, 0.35),
+    0 0 16px var(--btn-glow);
+  transform: translateY(-1px) scale(1.04);
+  transition-delay: 0s;
+}
+
+.hud-download-btn:active {
+  transform: translateY(0) scale(0.96);
+  transition-delay: 0s;
+}
+
+.hud-download-btn:focus-visible {
+  outline: 2px solid var(--active-ring);
+  outline-offset: 3px;
+}
+
+body.splash-active .hud-download-btn {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.84);
+  max-height: 0;
+  margin-top: 0;
+  border-width: 0;
+  overflow: hidden;
+  transition: none;
+}
+
+/* --- Splash Overlay (Tombol Mulai + Download) --- */
 .splash-overlay {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: 112px;
+  padding-top: 164px;
   z-index: 44;
   background: rgba(0, 4, 14, 0.24);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.splash-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
 body.splash-active .splash-overlay {
@@ -211,6 +280,67 @@ body.splash-active.splash-ready .splash-start-btn {
 
 .splash-start-btn:active {
   transform: translateY(0) scale(0.98);
+}
+
+.splash-download-btn {
+  min-width: 158px;
+  min-height: 40px;
+  padding: 9px 24px;
+  border-radius: 999px;
+  border: 1.5px solid var(--dl-border);
+  background: linear-gradient(180deg, rgba(7, 19, 38, 0.9) 0%, rgba(4, 11, 22, 0.92) 100%);
+  color: var(--dl-text);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(84px) scale(0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition:
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.72s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    background 180ms ease;
+  will-change: transform, opacity;
+}
+
+body.splash-active.splash-ready .splash-download-btn {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  transition-delay: 80ms, 80ms, 0s, 0s, 0s, 0s;
+}
+
+.splash-download-btn:hover {
+  color: #ffffff;
+  border-color: var(--active-ring);
+  background: linear-gradient(180deg, var(--btn-top) 0%, var(--btn-bot) 100%);
+  box-shadow:
+    0 0 0 1px rgba(120, 170, 255, 0.35),
+    0 0 18px var(--btn-glow);
+  transform: translateY(-2px) scale(1.03);
+  transition-delay: 0s;
+}
+
+.splash-download-btn:active {
+  transform: translateY(0) scale(0.98);
+  transition-delay: 0s;
+}
+
+.splash-download-btn:focus-visible {
+  outline: 2px solid var(--active-ring);
+  outline-offset: 3px;
 }
 
 body.splash-active .hud-bottom,
