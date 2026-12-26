@@ -1980,8 +1980,8 @@
 
   function buildPlayerLikeNpc(id, palette, envMap) {
     const key = idOf(id), F = frame(key);
-    const paintCol = new T.Color((palette && palette.paint) || SURFACE_COLORS.paint);
-    const wireCol = new T.Color((palette && palette.wire) || SURFACE_COLORS.wire);
+    const paintCol = new T.Color((palette && palette.paint != null) ? palette.paint : SURFACE_COLORS.paint);
+    const wireCol = new T.Color((palette && palette.wire != null) ? palette.wire : SURFACE_COLORS.wire);
     const env = envMap || null;
 
     const lambert = (color, extra) => new T.MeshLambertMaterial(Object.assign(
