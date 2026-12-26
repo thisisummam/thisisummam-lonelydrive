@@ -85,19 +85,38 @@
       const start = center - Math.floor(evenLen / 2);
       const end = start + evenLen;
       const style = BRIDGE_STYLES[(num - 1 + Math.floor(br() * BRIDGE_STYLES.length)) % BRIDGE_STYLES.length];
-      // Buat daftar kapal penyeberang sungai yang bervariasi untuk jembatan ini
-      const shipTypes = ['trawler', 'cruiser'];
-      const shipCount = 6 + Math.floor(br() * 3); // 6..8 kapal per jembatan
+      // Buat daftar kapal penyeberang sungai yang lebih bervariasi (4 jenis x 4 variasi warna/livery)
+      const shipTypes = ['trawler', 'cruiser', 'ferry', 'sailboat'];
+      const shipCount = 5; // sekitar 5 kapal per jembatan (4 jenis utama + 1 kapal tambahan acak)
+      // Pastikan keempat jenis kapal selalu muncul, sisanya dipilih acak agar komposisi tiap jembatan berbeda
+      const typePool = shipTypes.slice();
+      while (typePool.length < shipCount) {
+        typePool.push(shipTypes[Math.floor(br() * shipTypes.length)]);
+      }
+      for (let i = typePool.length - 1; i > 0; i--) {
+        const j = Math.floor(br() * (i + 1));
+        const tmp = typePool[i]; typePool[i] = typePool[j]; typePool[j] = tmp;
+      }
       const ships = [];
       for (let i = 0; i < shipCount; i++) {
-        const type = shipTypes[(i + Math.floor(br() * 2)) % shipTypes.length];
-        const laneFrac = 0.1 + ((i + 0.5) / shipCount) * 0.8 + (br() - 0.5) * 0.06;
-        const dir = i % 2 === 0 ? 1 : -1;
-        const speedBase = type === 'cruiser' ? 7.2 : 4.4;
+        const type = typePool[i];
+        const variant = (i === typePool.indexOf(type)) ? 0 : Math.floor(br() * 4); // variasi 0 menjaga tampilan referensi asli selalu hadir
+        const laneFrac = 0.08 + ((i + 0.5) / shipCount) * 0.84 + (br() - 0.5) * 0.03;
+        const dir = br() < 0.5 ? 1 : -1;
+        // Kapal lama (trawler & cruiser) 3x lebih cepat dari sebelumnya; kapal baru (ferry & sailboat) kecepatan biasa
+        const speedBase =
+          type === 'cruiser' ? 21.6 :
+          type === 'trawler' ? 13.2 :
+          type === 'sailboat' ? 5.6 : 4.8;
         const speed = speedBase * (0.85 + br() * 0.35);
-        const phase = br() * 480;
-        const scale = 0.9 + br() * 0.38;
-        ships.push({ type, laneFrac: Math.max(0.08, Math.min(0.92, laneFrac)), dir, speed, phase, scale });
+        const phase = br() * 520;
+        // Khusus kapal feri (jendela banyak) dibuat lebih besar dari kapal pada umumnya
+        const scale =
+          type === 'ferry' ? (1.38 + br() * 0.30) :
+          type === 'sailboat' ? (0.76 + br() * 0.26) :
+          type === 'cruiser' ? (0.75 + br() * 0.26) :
+          (0.78 + br() * 0.28);
+        ships.push({ type, variant, laneFrac: Math.max(0.07, Math.min(0.93, laneFrac)), dir, speed, phase, scale });
       }
             // Variasi jembatan: sebagian memiliki tanjakan & turunan tipis, sebagian datar
       const hasSlope = br() < 0.62;

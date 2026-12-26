@@ -567,7 +567,7 @@
       }
       e.activeBridgeKey = null;
     }
-    e.farGround.position.y = elev ? -CityGen.DECK_DROP - 6 : -18;
+    e.farGround.position.y = isBridges ? -CityGen.DECK_DROP - 17.0 : (elev ? -CityGen.DECK_DROP - 6 : -18);
 
     const r = PRNG.createRng(st.seed + '_CITY_' + st.location.id);
     e.farList = isVoid ? [] : Array.from({ length: 130 }, (_, i) => ({
@@ -950,7 +950,8 @@
     let minRoadY = 0;
     for (let k = 0; k < TOTAL; k++) { if (hy[k] < minRoadY) minRoadY = hy[k]; }
     const elevNow = st.location.district === 'viaduct';
-    e.farGround.position.y = Math.min(-18, minRoadY - (elevNow ? CityGen.DECK_DROP + 6 : 6));
+    const isBridgesFg = st.location.district === 'bridges';
+    e.farGround.position.y = Math.min(isBridgesFg ? -CityGen.DECK_DROP - 17.0 : -18, minRoadY - (isBridgesFg ? CityGen.DECK_DROP + 17.0 : (elevNow ? CityGen.DECK_DROP + 6 : 6)));
 
     /* pita jalan */
     const isBridgesNow = st.location.district === 'bridges' && e.city && e.city.getBridgeAt;
@@ -1409,6 +1410,9 @@
       navGreen: new T.MeshBasicMaterial({ color: 0x2cff7d, toneMapped: false }),
       navWhite: new T.MeshBasicMaterial({ color: 0xf4fbff, toneMapped: false }),
       wake: new T.MeshBasicMaterial({ color: 0x99d6ff, transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide }),
+      glowWarm: new T.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.20, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide }),
+      glowCyan: new T.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide }),
+      glowHalo: new T.MeshBasicMaterial({ color: 0xfff0c4, transparent: true, opacity: 0.42, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide }),
       water: new T.ShaderMaterial({
         uniforms: {
           uTime: { value: 0 },
@@ -1511,17 +1515,70 @@
     return m;
   }
 
-  function buildShipMesh(e, type, scale) {
+  function addShipLightHalo(parent, x, y, z, radius, mat) {
+    const m = new T.Mesh(new T.SphereGeometry(radius, 8, 6), mat);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  }
+
+  function addShipWaterGlow(parent, x, z, rx, rz, mat) {
+    const g = new T.CircleGeometry(1, 18);
+    g.rotateX(-Math.PI / 2);
+    const m = new T.Mesh(g, mat);
+    m.scale.set(rx, 1, rz);
+    m.position.set(x, 0.08, z);
+    parent.add(m);
+    return m;
+  }
+
+  function addStripedSail(parent, x0, x1, y0, xPeak, yPeak, yA, yB, whiteMat, stripeMat) {
+    const interp = (y) => {
+      const t = (y - y0) / (yPeak - y0);
+      return [x0 + (xPeak - x0) * t, x1 + (xPeak - x1) * t];
+    };
+    const [x0A, x1A] = interp(yA);
+    const [x0B, x1B] = interp(yB);
+    const makeQuad = (ax, bx, cx, dx, ya, yb, mat) => {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute([
+        ax, ya, 0,  bx, ya, 0,  cx, yb, 0,
+        ax, ya, 0,  cx, yb, 0,  dx, yb, 0,
+      ], 3));
+      g.computeVertexNormals();
+      parent.add(new T.Mesh(g, mat));
+    };
+    const makeTri = (ax, bx, px, ya, yp, mat) => {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute([
+        ax, ya, 0,  bx, ya, 0,  px, yp, 0,
+      ], 3));
+      g.computeVertexNormals();
+      parent.add(new T.Mesh(g, mat));
+    };
+    makeQuad(x0, x1, x1A, x0A, y0, yA, whiteMat);
+    makeQuad(x0A, x1A, x1B, x0B, yA, yB, stripeMat);
+    makeTri(x0B, x1B, xPeak, yB, yPeak, whiteMat);
+  }
+
+  function buildShipMesh(e, type, scale, variant) {
     const bm = e.bridgeMats;
     const g = new T.Group();
     const s = scale || 1;
+    const v = (variant || 0) % 4;
     const std = (color, rough) => new T.MeshStandardMaterial({ color, roughness: rough !== undefined ? rough : 0.65, metalness: 0.08, flatShading: true, side: T.DoubleSide });
     const glow = (color) => new T.MeshBasicMaterial({ color, toneMapped: false, side: T.DoubleSide });
 
     if (type === 'trawler') {
       // Referensi 1: Kapal trawler / tugboat low-poly merah-kuning dengan kabin putih beratap merah & pelampung oranye-putih
-      const redMat = std(0xd93535, 0.55);
-      const yellowMat = std(0xe8cd51, 0.6);
+      const trPal = [
+        [0xd93535, 0xe8cd51], // referensi asli merah-kuning
+        [0x2060a8, 0xeef3f8], // biru laut-putih
+        [0x236b4d, 0xebb446], // hijau-kuning
+        [0xcf5d2b, 0xf0dfc2], // oranye-krem
+      ][v];
+      const redMat = std(trPal[0], 0.55);
+      const yellowMat = std(trPal[1], 0.6);
       const keelMat = std(0x454a52, 0.72);
       const deckMat = std(0xe8a855, 0.72);
       const whiteMat = std(0xf2f5f8, 0.5);
@@ -1603,13 +1660,30 @@
       // Peti kayu kecil di dek depan
       addBox(g, 1.05, 0.78, 0.95, crateMat, 3.35, 1.55, 0.75, 0, 0.22, 0);
 
+      // Lampu navigasi, sorot haluan & pencahayaan dek pada trawler
+      addBox(g, 0.24, 0.24, 0.24, bm.navWhite, 2.1, 6.02, 0);
+      addShipLightHalo(g, 2.1, 6.02, 0, 0.58, bm.glowHalo);
+      addBox(g, 0.22, 0.22, 0.22, bm.navRed, -0.35, 3.32, -1.86);
+      addBox(g, 0.22, 0.22, 0.22, bm.navGreen, -0.35, 3.32, 1.86);
+      addBox(g, 0.34, 0.24, 0.55, bm.lampGlow, 0.45, 3.66, 0);
+      addShipLightHalo(g, 0.72, 3.62, 0, 0.65, bm.glowHalo);
+      addBox(g, 0.24, 0.2, 0.24, bm.windowWarm, -3.35, 2.65, 0);
+      addShipWaterGlow(g, 0.5, 0, 7.2, 3.9, bm.glowWarm);
+      addShipWaterGlow(g, 4.8, 0, 3.4, 2.2, bm.glowCyan);
+
       // Jejak air (wake) lembut di belakang kapal
       addBox(g, 10, 0.05, 4.4, bm.wake, -10.5, 0.06, 0);
-    } else {
+    } else if (type === 'cruiser') {
       // Referensi 2: Kapal cabin cruiser low-poly putih-biru dengan kaca panoramik biru muda & 2 mesin tempel biru
-      const whiteHull = std(0xeef4fa, 0.48);
-      const blueBand = std(0x2f74ab, 0.52);
-      const roofBlue = std(0x3a82ba, 0.5);
+      const crPal = [
+        [0xeef4fa, 0x2f74ab, 0x3a82ba], // referensi asli putih-biru
+        [0xf4f6f9, 0x263142, 0x314056], // putih-charcoal
+        [0xf3efe8, 0x9e2a3b, 0xb8374a], // krem-merah anggur
+        [0xf0f4f8, 0x1e6f7a, 0x298794], // putih-teal
+      ][v];
+      const whiteHull = std(crPal[0], 0.48);
+      const blueBand = std(crPal[1], 0.52);
+      const roofBlue = std(crPal[2], 0.5);
       const glassCyan = glow(0x88dcf2);
       const deckWhite = std(0xdce6f2, 0.55);
 
@@ -1642,11 +1716,211 @@
         addBox(g, 0.55, 0.7, 0.42, blueBand, -5.65, 0.65, oz);
       });
 
-      // Lampu navigasi kecil & jejak air (wake)
+      // Lampu navigasi, sorot depan & pencahayaan dek pada cruiser
       addBox(g, 0.22, 0.22, 0.22, bm.navWhite, -0.8, 3.32, 0);
+      addShipLightHalo(g, -0.8, 3.32, 0, 0.52, bm.glowHalo);
       addBox(g, 0.2, 0.2, 0.2, bm.navRed, 1.0, 2.1, -1.6);
       addBox(g, 0.2, 0.2, 0.2, bm.navGreen, 1.0, 2.1, 1.6);
+      addBox(g, 0.36, 0.2, 0.6, bm.lampGlow, 1.66, 2.95, 0);
+      addShipLightHalo(g, 1.9, 2.95, 0, 0.58, bm.glowHalo);
+      addBox(g, 0.2, 0.2, 0.24, bm.windowWarm, -2.62, 2.15, 0);
+      addShipWaterGlow(g, 0.4, 0, 6.8, 3.3, bm.glowCyan);
+      addShipWaterGlow(g, 4.4, 0, 3.2, 2.0, bm.glowWarm);
+
+      // Jejak air (wake) lembut di belakang kapal
       addBox(g, 9.5, 0.05, 3.8, bm.wake, -9.8, 0.06, 0);
+    } else if (type === 'ferry') {
+      // Referensi gambar atas: Kapal feri low-poly lambung biru tua, superstruktur putih-krem, cerobong & kontainer oranye-koral
+      const frPal = [
+        [0x283d5b, 0xf0f1ea, 0xe86d4f, 0xd95b3c], // referensi asli navy-krem-koral
+        [0x1b4c7a, 0xf2f6fa, 0xe8b53a, 0x1d7068], // biru samudra-kuning-teal
+        [0x1f4f46, 0xf2f0e6, 0xc9463c, 0x286aa4], // hijau zamrud-merah bata-biru
+        [0x323b4a, 0xf4f5f7, 0x2a6adf, 0xe08a2e], // baja gelap-biru elektrik-oranye
+      ][v];
+      const navyMat = std(frPal[0], 0.62);
+      const keelDark = std(0x1b293e, 0.72);
+      const creamMat = std(frPal[1], 0.52);
+      const deckMat = std(0xd8dcd4, 0.65);
+      const coralMat = std(frPal[2], 0.55);
+      const cargoMat = std(frPal[3], 0.6);
+      const darkCapMat = std(0x22262c, 0.7);
+      const mastGrey = std(0x4c5868, 0.58);
+      const brassMat = std(0xe0bc72, 0.5);
+      const winWarm = glow(0xffd796);
+      const winBridge = glow(0xffe6b8);
+
+      // Versi panjang 2x lipat dari sebelumnya (~24.4 m sebelum skala) dengan proporsi jendela, kubah & cerobong tetap rapi
+      const keelPts = [[-12.0, -2.15], [4.8, -2.25], [9.4, -1.55], [12.4, 0], [9.4, 1.55], [4.8, 2.25], [-12.0, 2.15]];
+      const keelY = (x) => (x > 4.4 ? 0.52 + (x - 4.4) * 0.015 : 0.52);
+      const hullTopY = (x) => (x > 4.4 ? 2.15 + (x - 4.4) * 0.04 : 2.15);
+      const bulwarkY = (x) => hullTopY(x) + 0.68;
+
+      // Lambung biru tua & bibir atas putih krem
+      g.add(boatHullPoly(keelPts, 0.0, keelY, keelDark, 1.03));
+      g.add(boatHullPoly(keelPts, keelY, hullTopY, navyMat, 1.08));
+      g.add(boatHullPoly(keelPts, hullTopY, bulwarkY, creamMat, 1.12));
+      g.add(boatDeckPoly(keelPts, 2.16, deckMat, 1.06));
+
+      // Fender/rub-rail tipis di lambung samping & lubang jangkar di haluan
+      [-1, 1].forEach((side) => {
+        addBox(g, 16.4, 0.16, 0.22, keelDark, -3.4, 1.25, side * 2.38);
+        addBox(g, 0.52, 0.52, 0.16, keelDark, 8.9, 1.55, side * 1.58, 0, side * 0.34, -0.2);
+      });
+
+      // Dek penumpang tingkat bawah (putih krem) dengan 16 jendela persegi panjang menyala hangat di tiap sisi
+      addBox(g, 15.4, 1.55, 4.45, creamMat, -3.5, 2.95, 0);
+      [-1, 1].forEach((side) => {
+        for (let i = 0; i < 16; i++) {
+          const wx = -10.35 + i * 0.90;
+          addBox(g, 0.44, 0.52, 0.12, winWarm, wx, 3.05, side * 2.24);
+        }
+      });
+
+      // Dek tengah / kabin atas dengan 6 jendela samping & 3 jendela depan
+      addBox(g, 10.6, 1.32, 3.95, creamMat, -2.5, 4.35, 0);
+      addBox(g, 2.0, 1.35, 3.92, creamMat, 3.35, 4.22, 0, 0, 0, -0.28);
+      [-1, 1].forEach((side) => {
+        for (let i = 0; i < 6; i++) {
+          const wx = -5.4 + i * 1.25;
+          addBox(g, 0.52, 0.44, 0.12, winWarm, wx, 4.45, side * 1.99);
+        }
+      });
+      [-1.05, 0, 1.05].forEach((wz) => {
+        addBox(g, 0.14, 0.44, 0.52, winWarm, 4.18, 4.28, wz, 0, 0, -0.28);
+      });
+
+      // Anjungan (wheelhouse) lebar dengan kaca melingkar menyala hangat & atap menjorok
+      addBox(g, 4.2, 0.92, 4.65, creamMat, 1.35, 5.38, 0);
+      addBox(g, 4.7, 0.24, 5.15, creamMat, 1.35, 5.92, 0);
+      [-1, 1].forEach((side) => {
+        [0.05, 1.35, 2.65].forEach((wx) => {
+          addBox(g, 0.72, 0.46, 0.12, winBridge, wx, 5.42, side * 2.34);
+        });
+      });
+      [-1.65, -0.85, 0, 0.85, 1.65].forEach((wz) => {
+        addBox(g, 0.14, 0.48, 0.62, winBridge, 3.47, 5.42, wz);
+      });
+
+      // Dua kubah satelit (radome) putih kecil di atap anjungan
+      [-1.7, 1.7].forEach((rz) => {
+        const dome = new T.Mesh(new T.SphereGeometry(0.26, 8, 6), creamMat);
+        dome.position.set(0.35, 6.22, rz);
+        g.add(dome);
+      });
+
+      // Tiang radar putih di atas anjungan dengan palang abu-abu & dome radar
+      addBox(g, 0.62, 1.55, 0.72, creamMat, 1.15, 6.72, 0);
+      addBox(g, 0.22, 0.14, 1.85, mastGrey, 1.15, 7.05, 0);
+      addRod(g, [1.15, 7.2, 0], [1.15, 7.65, 0], 0.08, mastGrey);
+      const topBall = new T.Mesh(new T.SphereGeometry(0.22, 8, 6), mastGrey);
+      topBall.position.set(1.15, 7.72, 0);
+      g.add(topBall);
+
+      // Cerobong asap oranye-koral bertopi hitam di belakang anjungan
+      addBox(g, 1.45, 2.35, 1.25, coralMat, -4.6, 4.95, 0);
+      addBox(g, 1.48, 0.45, 1.28, darkCapMat, -4.6, 6.25, 0);
+
+      // Kontainer kargo di dek belakang (bervariasi tiap kapal feri)
+      if (v === 1) {
+        addBox(g, 2.2, 0.85, 1.15, cargoMat, -9.2, 4.14, -0.78);
+        addBox(g, 2.2, 0.85, 1.15, std(0xd95b3c, 0.6), -9.2, 4.14, 0.78);
+        addBox(g, 2.0, 0.8, 1.1, std(0xe8b53a, 0.6), -9.2, 4.96, 0.0);
+        addBox(g, 1.9, 0.85, 1.6, std(0x2a6adf, 0.6), -6.8, 4.14, 0);
+      } else if (v === 2) {
+        addBox(g, 2.2, 0.88, 1.1, cargoMat, -9.2, 4.16, -0.72);
+        addBox(g, 2.2, 0.88, 1.1, std(0xe08a2e, 0.6), -9.2, 4.16, 0.72);
+        addBox(g, 1.85, 0.85, 1.7, std(0x1d7068, 0.6), -6.9, 4.14, 0);
+      } else {
+        addBox(g, 2.4, 0.92, 1.9, cargoMat, -9.5, 4.18, 0);
+        addBox(g, 2.1, 0.9, 1.85, std(0xd95b3c, 0.6), -6.9, 4.17, 0);
+      }
+
+      // Tiang bendera/lampu kecil di haluan depan
+      addRod(g, [9.4, 2.3, 0], [9.4, 3.95, 0], 0.075, mastGrey);
+      const bowBall = new T.Mesh(new T.SphereGeometry(0.16, 8, 6), brassMat);
+      bowBall.position.set(9.4, 4.02, 0);
+      g.add(bowBall);
+
+      // Lampu navigasi, sorot haluan, lampu dek belakang & pantulan air pada ferry panjang
+      addBox(g, 0.28, 0.28, 0.28, bm.navWhite, 1.15, 7.98, 0);
+      addShipLightHalo(g, 1.15, 7.98, 0, 0.68, bm.glowHalo);
+      addBox(g, 0.26, 0.26, 0.26, bm.navRed, 2.4, 5.45, -2.55);
+      addBox(g, 0.26, 0.26, 0.26, bm.navGreen, 2.4, 5.45, 2.55);
+      addBox(g, 0.36, 0.26, 0.48, bm.lampGlow, 9.4, 4.18, 0);
+      addShipLightHalo(g, 9.6, 4.18, 0, 0.65, bm.glowHalo);
+      addBox(g, 0.32, 0.24, 0.44, bm.lampGlow, -11.3, 3.78, 0);
+      addShipLightHalo(g, -11.4, 3.78, 0, 0.6, bm.glowHalo);
+      addShipWaterGlow(g, -0.4, 0, 14.5, 4.4, bm.glowWarm);
+      addShipWaterGlow(g, 10.4, 0, 4.2, 2.6, bm.glowWarm);
+
+      // Jejak air (wake) lembut di belakang kapal
+      addBox(g, 15.0, 0.05, 4.8, bm.wake, -19.2, 0.06, 0);
+    } else {
+      // Referensi gambar bawah: Kapal layar (sailboat) low-poly putih-oranye dengan dua layar putih bergaris oranye
+      const sbPal = [
+        [0xd8eef9, 0xe85a24, 0xde6e38], // referensi asli putih-biru muda & oranye
+        [0xf2f6fa, 0x2460ed, 0x3b76f0], // putih & biru elektrik
+        [0xf4eee2, 0x1b8f7a, 0x26a68f], // krem & hijau toska
+        [0xd4eaf7, 0xd93848, 0xe05260], // biru langit & merah koral
+      ][v];
+      const hullLight = std(sbPal[0], 0.48);
+      const orangeTrim = std(sbPal[1], 0.52);
+      const deckOrange = std(sbPal[2], 0.62);
+      const cabinWhite = std(0xf7f9fb, 0.46);
+      const mastBrown = std(0x9e5128, 0.65);
+      const sailWhite = std(0xfafcff, 0.55);
+      const portBlue = std(0x5ea5d1, 0.45);
+      const winWarm = glow(0xffd796);
+
+      const keelPts = [[-3.7, -0.95], [-0.4, -1.2], [2.4, -0.82], [4.2, 0], [2.4, 0.82], [-0.4, 1.2], [-3.7, 0.95]];
+      const midY = (x) => (x > 1.8 ? 0.58 + (x - 1.8) * 0.06 : 0.58);
+      const rimY = (x) => midY(x) + 0.24;
+
+      // Lambung putih-biru muda dengan bibir atas oranye-koral
+      g.add(boatHullPoly(keelPts, 0.0, midY, hullLight, 1.14));
+      g.add(boatHullPoly(keelPts, midY, rimY, orangeTrim, 1.2));
+      g.add(boatDeckPoly(keelPts, 0.68, deckOrange, 1.12));
+
+      // Kabin kecil putih beratap oranye dengan jendela bulat (porthole) menyala hangat
+      addBox(g, 2.25, 0.76, 1.52, cabinWhite, -1.25, 1.06, 0);
+      addBox(g, 2.42, 0.14, 1.66, orangeTrim, -1.25, 1.48, 0);
+      addBox(g, 0.95, 0.18, 0.82, cabinWhite, -1.15, 1.62, 0);
+      addBox(g, 1.02, 0.08, 0.88, orangeTrim, -1.15, 1.72, 0);
+      [-1, 1].forEach((side) => {
+        const ring = new T.Mesh(new T.TorusGeometry(0.18, 0.045, 6, 12), portBlue);
+        ring.position.set(-1.35, 1.06, side * 0.78);
+        g.add(ring);
+        const glass = new T.Mesh(new T.CircleGeometry(0.15, 12), winWarm);
+        glass.position.set(-1.35, 1.06, side * 0.79);
+        if (side < 0) glass.rotation.y = Math.PI;
+        g.add(glass);
+      });
+      addBox(g, 0.1, 0.34, 0.62, winWarm, -0.1, 1.12, 0);
+
+      // Tiang layar cokelat dengan puncak bola putih & palang boom
+      addRod(g, [0.25, 0.68, 0], [0.25, 8.05, 0], 0.095, mastBrown);
+      addRod(g, [0.25, 1.55, 0], [-3.2, 1.55, 0], 0.065, mastBrown);
+      const finial = new T.Mesh(new T.SphereGeometry(0.12, 8, 6), cabinWhite);
+      finial.position.set(0.25, 8.12, 0);
+      g.add(finial);
+
+      // Dua layar segitiga putih bersih dengan garis horizontal oranye-koral (bebas z-fighting)
+      addStripedSail(g, -3.15, 0.12, 1.62, 0.12, 7.75, 2.75, 3.55, sailWhite, orangeTrim);
+      addStripedSail(g, 0.38, 3.65, 1.15, 0.38, 5.95, 2.05, 2.68, sailWhite, orangeTrim);
+
+      // Lampu puncak tiang, navigasi, lampu kabin & pantulan air pada sailboat
+      addBox(g, 0.22, 0.22, 0.22, bm.navWhite, 0.25, 8.32, 0);
+      addShipLightHalo(g, 0.25, 8.32, 0, 0.56, bm.glowHalo);
+      addBox(g, 0.18, 0.18, 0.18, bm.navRed, 0.25, 1.48, -1.16);
+      addBox(g, 0.18, 0.18, 0.18, bm.navGreen, 0.25, 1.48, 1.16);
+      addBox(g, 0.22, 0.2, 0.22, bm.lampGlow, -2.55, 1.05, 0);
+      addShipLightHalo(g, -2.55, 1.05, 0, 0.45, bm.glowHalo);
+      addBox(g, 0.2, 0.16, 0.2, bm.lampGlow, 3.72, 0.92, 0);
+      addShipWaterGlow(g, 0.2, 0, 5.8, 2.8, bm.glowCyan);
+      addShipWaterGlow(g, -1.2, 0, 3.6, 2.2, bm.glowWarm);
+
+      // Jejak air (wake) lembut di belakang kapal
+      addBox(g, 8.2, 0.05, 2.8, bm.wake, -7.8, 0.06, 0);
     }
 
     g.scale.setScalar(s);
@@ -1658,7 +1932,7 @@
     const grp = new T.Group();
     const lenUnits = b.len * SEG;
     const halfLen = lenUnits * 0.5;
-    const riverY = -CityGen.DECK_DROP - 0.7;
+    const riverY = -CityGen.DECK_DROP - 10.5; // diturunkan (-19.0) agar kapal feri besar & kapal layar aman di bawah jembatan
     const sideX = hw + 1.05;
 
     // Profil tanjakan/turunan tipis jembatan (selaras 100% dengan engine.js)
@@ -1833,7 +2107,7 @@
     // 6. Kapal-kapal penyeberang sungai (tetap di sungai masing-masing, tidak mengikuti gerak mobil)
     const shipObjs = [];
     (b.ships || []).forEach((s) => {
-      const mesh = buildShipMesh(e, s.type, s.scale);
+      const mesh = buildShipMesh(e, s.type, s.scale, s.variant);
       const localZ = (s.laneFrac - 0.5) * (lenUnits * 0.88);
       mesh.position.set(0, riverY + 0.05, localZ);
       mesh.rotation.y = s.dir > 0 ? 0 : Math.PI;

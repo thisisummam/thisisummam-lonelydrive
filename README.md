@@ -32,6 +32,10 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
 - **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
 
+## 4.20.0
+
+- **Modifikasi kapal di sungai** — Menambahkan perahu layar dan kapal ferry pada sungai di bawah setiap jembatan dan mengatur agar jumlah kapal yang spawn maksimal ada 5 pada tiap jembatan.
+
 ## 4.19.0
 
 - **Memperbaiki penyok pada Coupe, Interceptor, dan Tourer** — Melakukan perbaikan penyok pada Coupe, Interceptor, dan Tourer. Tepatnya di bagian atas headlights di kap depan.
