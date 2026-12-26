@@ -32,6 +32,10 @@ Game ini menggabungkan simulasi kemudi yang responsif dengan fitur *Autodrive* s
 - **HUD Minimalis & Mode Zen:** Menampilkan jarak tempuh (kilometer & total km tersimpan), kecepatan, radar mini rute, serta opsi *Mode Zen* untuk menyembunyikan seluruh antarmuka agar fokus menikmati suasana berkendara.
 - **Audio & Pencahayaan Real-Time:** Dilengkapi efek suara mesin serta suasana berkendara lokal, lampu depan dan lampu rem dinamis, hingga lampu jalan di sekitar kendaraan.
 
+## 5.0.0 (FINAL DEVELOPMENT + EXE VERSION CREATED)
+
+- **Versi final** — Pemgembangan game ini dinyatakan FINAL dan versi EXE siap install telah dibuat.
+
 ## 4.20.1
 
 - **Memperbaiki bug warna kendaraan** — Perbaikan pada bug saat memilih warna #000000 (hitam pekat) pada kendaraan, sebelumnya terjadi bug berupa kendaraan malah jadi warna putih. Bug sudah diperbaiki dan kendaraan sudah jadi hitam pekat saat memilih warna #000000.
